@@ -7,6 +7,56 @@ import {mdToSiteHtml} from './md-lite.mjs';
 import {renderProjectStackPage} from './project-stack.mjs';
 
 const SOURCE = '后端 + Agent 面试知识库';
+export const METHODOLOGY_DOCS = [
+  {
+    id: 'kb-method-overview',
+    file: 'methodology.md',
+    cat: '总纲与心法',
+    title: '后端与 Agent 通用方法论总纲与 30 秒心法卡',
+    number: '总纲',
+    lead: '脱离单一项目、换任何新业务都能直接套用的通用答题骨架与 6 大工程方法论速查卡，配决策流程图、1 分钟脱稿口述模板与三段经历佐证。'
+  },
+  {
+    id: 'kb-method-agent',
+    file: 'method-agent.md',
+    cat: 'Agent 与评测方法论',
+    title: 'Agent 系统设计方法论：意图、规划、上下文与检索决策',
+    number: 'Agent',
+    lead: '系统拆解 Workflow vs Agent 边界、两阶段输入规范化、三层意图与拒识澄清、Plan G4C 与五级回溯、上下文编译与前缀缓存、以及 20 vs 200 工具选型治乱。'
+  },
+  {
+    id: 'kb-method-eval',
+    file: 'method-eval.md',
+    cat: 'Agent 与评测方法论',
+    title: 'AI 评测、可观测与 Bad Case 闭环方法论',
+    number: '评测',
+    lead: '覆盖三层评测漏斗、六态可信评测、防数据穿越与防缩分母刷分、决策级 Trace 二分定位、RAG 效果差分层排查，以及 Bad Case 门禁回流与防投毒红线。'
+  },
+  {
+    id: 'kb-method-backend',
+    file: 'method-backend.md',
+    cat: '后端与排障方法论',
+    title: '后端架构方法论：可靠投递、硬配额调度、跨存储一致与慢 IO 护库',
+    number: '架构',
+    lead: '从核心不变量推导最小闭环，深入跨故障域异步防重与延迟对账、速率/在途双态调度、DB+ES+Redis 跨存储防脏读与版本指针、以及双短事务护库与单向锁序。'
+  },
+  {
+    id: 'kb-method-perf',
+    file: 'method-perf.md',
+    cat: '后端与排障方法论',
+    title: '容量估算、压测与线上分层排障方法论（后端 + JVM + Agent）',
+    number: '排障',
+    lead: '统一并发/QPS 口径与利特尔定律边界，对比开放 vs 封闭压测，梳理连接池四因鉴别、JVM 堆内/堆外/容器 OOMKilled 排障以及 Agent 重试放大与协议边界诊断。'
+  },
+  {
+    id: 'kb-method-interview',
+    file: 'method-interview.md',
+    cat: '面试表达与研发方法',
+    title: '面试官视角、技术证据链表达与 AI 可验证研发方法',
+    number: '表达',
+    lead: '剖析大厂 Leader 四维三层追问模型，建立五层项目底稿、数据口径防线与三时长叙事，补齐 AI Coding 可验证研发闭环与考前证据十问。'
+  }
+];
 export const KNOWLEDGE_DOCS = [
   {id:'kb-javase', source:'11_后端八股/01_JAVASE.md', title:'Java SE：集合、字符串、异常与 IO', part:'后端知识库', cat:'Java 与并发'},
   {id:'kb-juc', source:'11_后端八股/02_JUC.md', title:'JUC：线程池、AQS、CAS、synchronized 与 JMM', part:'后端知识库', cat:'Java 与并发'},
@@ -766,8 +816,8 @@ function boardHtml(exam, track, oralMap = {}) {
   const backendTotal = exam.points.filter((p) => p.track === 'backend' && !isHandwriteAlgorithm(p)).length;
   const agentTotal = exam.points.filter((p) => p.track === 'agent').length;
   const head = track === 'backend'
-    ? `<div class="kb-board-head"><a class="btn primary" href="#/e/exam-backend-detail">传统后端全量考点详解（${backendTotal} 题） →</a><a class="btn" href="#/e/kb-agent-board">AI Agent 高频榜 →</a><a class="btn" href="#/e/algo-handwrite-board">手撕算法原题榜 →</a></div>`
-    : `<div class="kb-board-head"><a class="btn primary" href="#/e/exam-agent-detail">AI Agent 全量考点详解（${agentTotal} 题） →</a><a class="btn" href="#/e/interview-map">← 传统后端高频榜</a></div>`;
+    ? `<div class="kb-board-head"><a class="btn primary" href="#/e/exam-backend-detail">传统后端全量考点详解（${backendTotal} 题） →</a><a class="btn" href="#/e/kb-agent-board">AI Agent 高频榜 →</a><a class="btn" href="#/e/kb-method-overview">通用方法论专题 →</a><a class="btn" href="#/e/algo-handwrite-board">手撕算法原题榜 →</a></div>`
+    : `<div class="kb-board-head"><a class="btn primary" href="#/e/exam-agent-detail">AI Agent 全量考点详解（${agentTotal} 题） →</a><a class="btn" href="#/e/kb-method-overview">通用方法论专题 →</a><a class="btn" href="#/e/interview-map">← 传统后端高频榜</a></div>`;
   const filters = `<div class="ab-filters kb-filter-bar"><button type="button" class="on" data-kb-type="all">全部 <b>${items.length}</b></button>${buckets.map((b) => {
     const n = items.filter((it) => it.bucket === b).length;
     return `<button type="button" data-kb-type="${esc(b)}">${esc(b)} <b>${n}</b></button>`;
@@ -1199,6 +1249,27 @@ export async function mergeKnowledgeLibrary(entries, dir) {
   push({id:'exam-study-guide',kind:'doc',mod:'knowledge',part:'考点总览',cat:'路线与速查',title:'备考建议与 40 条速查',number:'速查',source:SOURCE,
     lead:'按优先级分配时间，含三条复习路线、最容易被问倒的 40 条速查和复盘模板。',
     html:studyGuideHtml(examSource)});
+  for (const mdoc of METHODOLOGY_DOCS) {
+    const raw = await readFile(path.join(dir, mdoc.file), 'utf8');
+    const rendered = mdToSiteHtml(raw, {idPrefix: mdoc.id, knowledge: true});
+    const top = rendered.toc.length ? Math.min(...rendered.toc.map((x) => x.level)) : 2;
+    const chapters = rendered.toc.filter((x) => x.level === top).length;
+    const navBtns = mdoc.id === 'kb-method-overview'
+      ? '<a class="btn primary" href="project/handbook-methodology/" target="_blank" rel="noopener">独立冲刺手册（支持遮挡口述） →</a><a class="btn" href="#/e/kb-method-agent">Agent 系统设计 →</a><a class="btn" href="#/e/kb-method-backend">后端架构方法论 →</a>'
+      : '<a class="btn" href="#/e/kb-method-overview">← 方法论总纲与心法卡</a><a class="btn primary" href="project/handbook-methodology/" target="_blank" rel="noopener">独立冲刺手册（支持遮挡口述） →</a>';
+    push({
+      id: mdoc.id,
+      kind: 'doc',
+      mod: 'knowledge',
+      part: '方法论专题',
+      cat: mdoc.cat,
+      title: mdoc.title,
+      number: mdoc.number,
+      source: SOURCE,
+      lead: mdoc.lead,
+      html: `<div class="kb-doc-tools"><div class="kb-doc-btns">${navBtns}</div><span>${chapters} 章 · 方法论专题</span></div>${tocHtml(rendered.toc)}${rendered.html}`
+    });
+  }
   for (const doc of KNOWLEDGE_DOCS) {
     const model = models.get(doc.id);
     const top = model.toc.length ? Math.min(...model.toc.map((x) => x.level)) : 2;

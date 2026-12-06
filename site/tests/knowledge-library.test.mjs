@@ -10,8 +10,8 @@ const entries = [];
 const result = await mergeKnowledgeLibrary(entries, path.join(root, 'content', 'knowledge-library'));
 const byId = new Map(entries.map((entry) => [entry.id, entry]));
 
-test('knowledge library imports split high-frequency boards, project stack page, full detail pages, and 25 lectures', () => {
-  assert.equal(entries.length, 32);
+test('knowledge library imports split high-frequency boards, project stack page, 6 methodology topics, full detail pages, and 25 lectures', () => {
+  assert.equal(entries.length, 38);
   assert.equal(result.report.documents, 25);
   assert.equal(result.report.backendPoints, 270);
   assert.equal(result.report.agentPoints, 105);
@@ -78,6 +78,28 @@ test('knowledge library imports split high-frequency boards, project stack page,
   assert.ok(proj.html.includes('data-kb-pfilter="NoteWeave"'));
   assert.ok(!proj.html.includes('kb-proj-xref'), 'standalone page must not include internal cross-links');
   assert.ok(!proj.html.includes('href="#/e/'), 'standalone page must not link to other site entries');
+
+  const methodIds = [
+    'kb-method-overview',
+    'kb-method-agent',
+    'kb-method-eval',
+    'kb-method-backend',
+    'kb-method-perf',
+    'kb-method-interview'
+  ];
+  for (const mid of methodIds) {
+    const m = byId.get(mid);
+    assert.ok(m, 'missing methodology entry: ' + mid);
+    assert.equal(m.part, '方法论专题', mid + ': wrong sidebar part');
+    assert.ok(m.html.includes('class="sd-mmd"'), mid + ': missing mermaid diagram');
+    assert.ok(m.html.includes('project/handbook-methodology/'), mid + ': missing standalone handbook link');
+    assert.ok(!m.html.includes('面试官你好'), mid + ': scripted hello');
+    assert.ok(!m.html.includes('my.feishu.cn'), mid + ': dead feishu link');
+    assert.ok(!m.html.includes('购买资料'), mid + ': promo residue');
+    assert.ok(!/\\text\{|\$\$/.test(m.html), mid + ': raw LaTeX leaked');
+  }
+  assert.ok(byId.get('kb-method-overview').html.includes('#/e/kb-method-agent'));
+  assert.ok(byId.get('kb-method-overview').html.includes('#/e/kb-method-interview'));
 });
 
 test('knowledge chapters carry the full interview answer, not just a jump link', () => {
