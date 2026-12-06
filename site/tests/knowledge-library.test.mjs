@@ -97,6 +97,10 @@ test('knowledge library imports split high-frequency boards, project stack page,
     assert.ok(!m.html.includes('my.feishu.cn'), mid + ': dead feishu link');
     assert.ok(!m.html.includes('购买资料'), mid + ': promo residue');
     assert.ok(!/\\text\{|\$\$/.test(m.html), mid + ': raw LaTeX leaked');
+    assert.ok(
+      !/铁律|镇住场子|拉满|辨识度|加分招|反杀|G4C|WAT 工作流|FDE 工程|Harness Engineering/.test(m.html),
+      mid + ': preachy tone or niche coined jargon leaked'
+    );
   }
   assert.ok(byId.get('kb-method-overview').html.includes('#/e/kb-method-agent'));
   assert.ok(byId.get('kb-method-overview').html.includes('#/e/kb-method-interview'));

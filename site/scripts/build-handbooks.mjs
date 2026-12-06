@@ -31,18 +31,18 @@ const HANDBOOKS = [
   },
   {
     slug: 'handbook-methodology',
-    navLabel: '通用工程方法论手册',
-    title: '后端与 Agent 通用工程方法论手册 · 学习笔记',
-    ogTitle: '后端与 Agent 通用工程方法论手册',
-    description: '脱离单一项目、换任何新业务都能直接套用的通用后端与 Agent 工程方法论：涵盖系统设计答题骨架、异步防重、硬配额调度、跨存储一致、慢 IO 护库、Agent 控制流、防作弊评测、容量排障与面试证据链。',
-    eyebrow: '二面 / 总监面 / 系统设计拔高 · 通用方法论',
-    h1: '后端与 Agent 通用工程方法论手册 · 决策图 · 1 分钟口述 · 心法卡',
-    lead: '提炼跨项目可迁移的 8 大后端与 Agent 通用工程方法论与面试答题框架：每章配决策流程图、可直接遮挡练嘴的 1 分钟通用口述模板、三项目落地对照与考前 30 秒九句心法卡，并直达主站 5 篇深度扩展专题。',
+    navLabel: '通用面试解题手册',
+    title: '后端与 Agent 面试通用解题思路手册 · 学习笔记',
+    ogTitle: '后端与 Agent 面试通用解题思路手册',
+    description: '面向二三面与开放系统设计题的通用解题与练嘴手册：按「面试官发问 → 1 分钟自然口述 → 决策图与取舍 → 项目对照」拆解异步防重、限流调度、缓存一致、慢接口护库、Agent 设计、防假阳性评测与线上排查。',
+    eyebrow: '二三面 / 开放设计练嘴版 · 通用思路',
+    h1: '后端与 Agent 面试通用解题思路手册 · 发问 · 口述 · 决策图',
+    lead: '按真实面试一问一答节奏整理的 8 大通用工程专题：每块先看面试官常怎么问，再提供可一键遮挡脱稿演练的 1 分钟平实口述示范、决策流程图与项目切入对照，并直达主站 5 篇完整追问版。',
     kpis: [
-      ['1 + 8 套体系', '答题四拍法 + 后端/Agent/排障/面试'],
-      ['8 张决策图', '交互 Mermaid 流程图点击放大'],
-      ['7 段口述稿', '一键遮挡脱稿练嘴 1 分钟模板'],
-      ['9 句心法卡', '二面/总监面考前 30 秒速查']
+      ['1 + 8 专题', '全局大局观 · 后端 · Agent · 评测 · 排查'],
+      ['9 段自然口述', '支持一键遮挡脱稿开口练嘴'],
+      ['8 张决策图', '大白话 Mermaid 流程图点击放大'],
+      ['9 句速查卡', '考前 30 秒顺着思路自然展开']
     ],
     sourcePath: path.join(SITE_ROOT, 'content', 'knowledge-library', 'methodology-handbook.md')
   },
@@ -529,7 +529,7 @@ function parseMarkdownToHandbook(md, cfg, outDir) {
     }
 
     // 2. Interviewer question (.interviewer)
-    const ivM = /^\*\*(面试官发问|面试官)\*\*[：:]\s*(.*)$/.exec(first);
+    const ivM = /^\*\*(面试官发问|面试官常这样问|面试官)\*\*[：:]\s*(.*)$/.exec(first);
     if (ivM) {
       const rest = [ivM[2], ...nonEmpty.slice(1).map((x) => x.trim())].filter(Boolean).join(' ');
       return `<blockquote class="interviewer"><strong>${esc(ivM[1])}</strong>：${renderInline(rest)}</blockquote>`;
@@ -982,8 +982,8 @@ function buildPageHtml(cfg, parsed) {
     .join('');
 
   const extraHeroBtn = cfg.slug === 'handbook-methodology'
-    ? '<a href="../../#/e/kb-method-overview">主站 6 篇深度专题 →</a>'
-    : '<a href="../handbook-methodology/">通用工程方法论 →</a>';
+    ? '<a href="../../#/e/kb-method-overview">主站 6 篇完整追问版 →</a>'
+    : '<a href="../handbook-methodology/">通用面试解题手册 →</a>';
 
   return `<!doctype html>
 <html lang="zh-CN">

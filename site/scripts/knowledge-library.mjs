@@ -11,50 +11,50 @@ export const METHODOLOGY_DOCS = [
   {
     id: 'kb-method-overview',
     file: 'methodology.md',
-    cat: '总纲与心法',
-    title: '后端与 Agent 通用方法论总纲与 30 秒心法卡',
+    cat: '总纲与速查',
+    title: '后端与 Agent 面试通用解题思路与 30 秒速查卡',
     number: '总纲',
-    lead: '脱离单一项目、换任何新业务都能直接套用的通用答题骨架与 6 大工程方法论速查卡，配决策流程图、1 分钟脱稿口述模板与三段经历佐证。'
+    lead: '面向二三面与开放设计题的通用解题框架：每块先看面试官常怎么问，再看约 1 分钟平实自然口述示范、决策流程图与项目落地对照。'
   },
   {
     id: 'kb-method-agent',
     file: 'method-agent.md',
-    cat: 'Agent 与评测方法论',
-    title: 'Agent 系统设计方法论：意图、规划、上下文与检索决策',
+    cat: 'Agent 与评测思路',
+    title: 'Agent 系统设计面试思路：流程边界、意图、规划、上下文与检索',
     number: 'Agent',
-    lead: '系统拆解 Workflow vs Agent 边界、两阶段输入规范化、三层意图与拒识澄清、Plan G4C 与五级回溯、上下文编译与前缀缓存、以及 20 vs 200 工具选型治乱。'
+    lead: '按面试一问一答拆清 Workflow 与 Agent 边界、模糊输入规范化与三层意图、多步失败五级局部回溯、上下文动态管理与前缀缓存、以及 20 到 200 个工具如何治乱。'
   },
   {
     id: 'kb-method-eval',
     file: 'method-eval.md',
-    cat: 'Agent 与评测方法论',
-    title: 'AI 评测、可观测与 Bad Case 闭环方法论',
+    cat: 'Agent 与评测思路',
+    title: 'AI 评测、监控与坏例排查面试思路',
     number: '评测',
-    lead: '覆盖三层评测漏斗、六态可信评测、防数据穿越与防缩分母刷分、决策级 Trace 二分定位、RAG 效果差分层排查，以及 Bad Case 门禁回流与防投毒红线。'
+    lead: '按面试场景讲清三层评测漏斗、防时间穿越与防缩分母刷分、接口全 200 但答错的决策级 Trace 二分排查、RAG 效果差分层定位，以及坏例回归门禁与防污染。'
   },
   {
     id: 'kb-method-backend',
     file: 'method-backend.md',
-    cat: '后端与排障方法论',
-    title: '后端架构方法论：可靠投递、硬配额调度、跨存储一致与慢 IO 护库',
+    cat: '后端与排查思路',
+    title: '后端架构设计面试思路：开放场景、可靠投递、流控调度与护库',
     number: '架构',
-    lead: '从核心不变量推导最小闭环，深入跨故障域异步防重与延迟对账、速率/在途双态调度、DB+ES+Redis 跨存储防脏读与版本指针、以及双短事务护库与单向锁序。'
+    lead: '面向后端开放场景题：从确认底线推最小闭环，拆解跨库与外部通知防丢防重、速率与在途双态限流调度、缓存与搜索防脏读版本指针、以及慢接口双短事务护库防死锁。'
   },
   {
     id: 'kb-method-perf',
     file: 'method-perf.md',
-    cat: '后端与排障方法论',
-    title: '容量估算、压测与线上分层排障方法论（后端 + JVM + Agent）',
-    number: '排障',
-    lead: '统一并发/QPS 口径与利特尔定律边界，对比开放 vs 封闭压测，梳理连接池四因鉴别、JVM 堆内/堆外/容器 OOMKilled 排障以及 Agent 重试放大与协议边界诊断。'
+    cat: '后端与排查思路',
+    title: '容量估算、压测与线上排查面试思路（后端 + JVM + Agent）',
+    number: '排查',
+    lead: '统一日活/并发/QPS 口径与利特尔定律前提，对比开放与封闭压测陷阱，梳理连接池等满四类根因、JVM 堆内/堆外/容器 OOM 排查以及 Agent 重试放大与协议诊断。'
   },
   {
     id: 'kb-method-interview',
     file: 'method-interview.md',
-    cat: '面试表达与研发方法',
-    title: '面试官视角、技术证据链表达与 AI 可验证研发方法',
-    number: '表达',
-    lead: '剖析大厂 Leader 四维三层追问模型，建立五层项目底稿、数据口径防线与三时长叙事，补齐 AI Coding 可验证研发闭环与考前证据十问。'
+    cat: '沟通与协作开发',
+    title: '面试沟通、项目证据链与 AI 协作开发',
+    number: '沟通',
+    lead: '拆解大厂三层追问节奏、五层项目底稿与数据六项口径、实习分工与上线边界坦诚表述、以及 AI 编程工具的可验证开发习惯与考前 10 题自查。'
   }
 ];
 export const KNOWLEDGE_DOCS = [
@@ -1255,8 +1255,8 @@ export async function mergeKnowledgeLibrary(entries, dir) {
     const top = rendered.toc.length ? Math.min(...rendered.toc.map((x) => x.level)) : 2;
     const chapters = rendered.toc.filter((x) => x.level === top).length;
     const navBtns = mdoc.id === 'kb-method-overview'
-      ? '<a class="btn primary" href="project/handbook-methodology/" target="_blank" rel="noopener">独立冲刺手册（支持遮挡口述） →</a><a class="btn" href="#/e/kb-method-agent">Agent 系统设计 →</a><a class="btn" href="#/e/kb-method-backend">后端架构方法论 →</a>'
-      : '<a class="btn" href="#/e/kb-method-overview">← 方法论总纲与心法卡</a><a class="btn primary" href="project/handbook-methodology/" target="_blank" rel="noopener">独立冲刺手册（支持遮挡口述） →</a>';
+      ? '<a class="btn primary" href="project/handbook-methodology/" target="_blank" rel="noopener">独立练嘴手册（支持遮挡口述） →</a><a class="btn" href="#/e/kb-method-agent">Agent 设计思路 →</a><a class="btn" href="#/e/kb-method-backend">后端架构思路 →</a>'
+      : '<a class="btn" href="#/e/kb-method-overview">← 面试通用解题总纲</a><a class="btn primary" href="project/handbook-methodology/" target="_blank" rel="noopener">独立练嘴手册（支持遮挡口述） →</a>';
     push({
       id: mdoc.id,
       kind: 'doc',
