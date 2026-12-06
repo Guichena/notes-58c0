@@ -1,8 +1,9 @@
 # LLM基础
 
-> **模块**：01_LLM基础/01_LLM基础.md  
-> **构成**：9 个知识点合为一篇，按顺序编号  
-> **规模**：约 3,337 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜梳理了 Transformer、采样、幻觉与选型速答；本篇讲义补齐**底层算力显存估算、后训练对齐（SFT/LoRA/PPO/GRPO）与推理加速**的二三面硬核推导。  
+> **四条高频连环追问路线**：① 自注意力为何除以根号 `d_k`、KV Cache 显存账本与为什么不缓存 Q；② Temperature=0 为何仍不 100% 确定、长上下文外推与中间迷失现象；③ 7B 全参训练 vs LoRA vs PPO vs GRPO 显存量级拆解；④ 推理带宽瓶颈（TPOT）、PagedAttention、量化取舍与业务模型路由。  
+> **面试表达提醒**：应用开发岗遇到训练与硬件题抓大放小，讲清“显存由哪四块组成、为什么推理卡在带宽”就已拉开差距。
 
 ## 目录
 
@@ -71,7 +72,7 @@ RNN/LSTM 的问题在于，序列建模天然按时间步递归，虽然可以�
 
 但只说注意力更强还不够，面试官一般更想听到工程含义。Transformer 在训练阶段的并行性非常好，因为整个输入序列可以同时经过线性变换、同时计算 attention score、同时做前馈网络。这使得它更适配 GPU/TPU 这种大规模并行硬件，成为后续 scaling 的前提。很多时候不是某个架构理论最优，而是它在硬件上最容易被放大，最终就赢了。
 
-当然，Transformer 也不是没有代价。**标准自注意力的计算与显存开销通常会随着序列长度增长而显著增大，所以大上下文成本很高**。今天大家讨论长上下文、稀疏注意力、滑动窗口、KV Cache、prefix caching，本质都在修这个代价。也就是说，Transformer 赢在统一、强大、可扩展，但它的工程负担从来没有消失，只是被后续优化体系接住了。这是一种工程上的trade-off
+当然，Transformer 也不是没有代价。**标准自注意力的计算与显存开销通常会随着序列长度增长而显著增大，所以大上下文成本很高**。今天大家讨论长上下文、稀疏注意力、滑动窗口、KV Cache、prefix caching，本质都在修这个代价。也就是说，Transformer 赢在统一、强大、可扩展，但它的工程负担从来没有消失，只是被后续优化体系接住了。这是一种工程上的权衡取舍
 
 ### 五、Transformer 的核心模块，面试要讲到什么粒度
 
@@ -231,7 +232,7 @@ Dense 模型每个 token 都走全部参数路径，MoE（Mixture of Experts）�
 
 到 2026 年，大模型基础认知和 2023 年相比有一个明显变化：大家不再只讨论模型会不会，而开始讨论模型以什么代价、在什么上下文、通过什么工具链完成任务。
 
-OpenAI 当前文档把模型区分为 reasoning 与非 reasoning 家族，并把模型选型、reasoning effort、structured outputs、tool use 都纳入统一接口；Anthropic 在 2025 年后明显强化了 context engineering、advanced tool use、programmatic tool calling 等工程主题；Google Gemini 文档则把 long context、thinking、function calling、structured outputs、context caching 作为第一层能力来讲。你会发现，行业的关注点已经从Transformer 架构本身转向围绕 Transformer 的整套应用系统。
+OpenAI 当前文档把模型区分为 reasoning 与非 reasoning 家族，并把模型选型、reasoning effort、structured outputs、tool use 都纳入统一接口；Anthropic 在 2025 年后明显强化了 context engineering、advanced tool use、programmatic tool calling 等工程主题；Google Gemini 文档则把 长上下文、thinking、function calling、structured outputs、context caching 作为第一层能力来讲。你会发现，行业的关注点已经从Transformer 架构本身转向围绕 Transformer 的整套应用系统。
 
 但这不意味着基础不重要。恰恰相反，越是到 Agent 时代，越需要把基础打牢。因为你做任何一层能力封装，最终都绕不开几个底层事实：模型处理的是 token；生成依赖自回归；上下文有预算；长上下文有代价；参数里不是可靠知识库；推理系统的缓存和路由决定了成本与延迟。LLM与大模型应用基础这一章后面所有内容，其实都只是这些底层事实在不同工程问题上的展开。
 
@@ -255,13 +256,12 @@ OpenAI 当前文档把模型区分为 reasoning 与非 reasoning 家族，并把
 7. Gemini Models 文档  
 [https://ai.google.dev/gemini-api/docs/models](https://ai.google.dev/gemini-api/docs/models)
 
-### 补充 · Transformer 与主流模型速答（B 套）
+### 补充 · Transformer 与主流模型速答
 
-> 来源：购买资料 B（原文第 15851–15986 行）
 
 #### 2 Transformer
 
-(这一块其实不管在任何书籍，课程或者你去上机构给你的学习路线上，Transformer都占比很大。但是其实我在面试的时候问的确实不多。但还是建议学习一些，特别是想要面一些有点涉及算法的岗位，比如算法工程的同学。另外虽然面试官没有直接问这些问题，但是这些内容时不时在面试中会被提到。比如问你推理加速，提到KV-CACHE的时候，你如果连Transformer的QKV都不知道，肯定KV-CACHE也弄不懂。 比如问你为啥这几年LLM发展这么强大，你就可以提到Transformer的**并行计算**和**长距离依赖** 来谈谈为啥Transformer出来之后AI发展如此迅速。 总之这节虽然不会直接考到，但是建议理解学习的）
+> 面试定位：后端/应用岗很少手推 Transformer 公式，但讲 KV Cache、长上下文和推理加速时离不开 Q/K/V、并行计算与长距离依赖，理解核心结构即可游刃有余。
 
 ##### 2.1 简单介绍Transformer架构
 
@@ -353,7 +353,7 @@ BERT 和 GPT **是两种基于 Transformer** 的自然语言处理模型，但�
 
 - **混合推理机制**：支持“快思考”和“慢思考”两种模式，用户可根据任务选择快速响应或深度推理。
 - **MoE 架构**：通过稀疏激活专家子网络，在降低计算成本的同时保持高性能。
-- **长上下文能力**：旗舰模型支持 **128K\~1M tokens**上下文，适合长文档和复杂对话。
+- **长上下文能力**：旗舰模型支持 **128K~1M tokens**上下文，适合长文档和复杂对话。
 - **多语言支持**：覆盖 **119 种语言**，全球化应用能力强。
 - **训练规模**：基于约 **36万亿 tokens**预训练，后训练包括指令微调、强化学习（RLHF）、思维链优化。 
 
@@ -650,12 +650,11 @@ top-p 按累计概率质量截断候选集，top-k 按固定候选数量截断�
 
 1. OpenAI GPT-5 系列 Prompt Guidance  
 [https://developers.openai.com/api/docs/guides/prompt-guidance/](https://developers.openai.com/api/docs/guides/prompt-guidance/)
-2. OpenAI Latency Optimization  
+2. OpenAI 延迟 Optimization  
 [https://developers.openai.com/api/docs/guides/latency-optimization/](https://developers.openai.com/api/docs/guides/latency-optimization/)
 
-### 补充 · 大模型参数设置（B 套）
+### 补充 · 大模型参数设置
 
-> 来源：购买资料 B（原文第 1083–1161 行）
 
 #### 2 大模型参数设置
 
@@ -663,7 +662,6 @@ top-p 按累计概率质量截断候选集，top-k 按固定候选数量截断�
 
 ##### 2.1 常见参数和选择策略
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7534775858423254306&mode=pc)
 
 LLM 推理参数详解表
 
@@ -679,7 +677,6 @@ LLM 推理参数详解表
 
 （想深入理解这两个参数的原理，请看这个视频）
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7578100067626781979&showTab=like&mode=pc)
 
 在大语言模型生成文本时，通常会用到两个参数：**temperature** 和 **top-p**，它们决定了采样的**随机性**和**多样性**。
 
@@ -733,15 +730,15 @@ LLM 推理参数详解表
 
 （这个是真实地面试问题了，平安证券1面问的。大家根据答案也想想自己的项目应该如何回答）
 
-我的项目中，总体是一个分析型的任务。核心需求是稳定，准确。总体设置的温度较低，在0.1\~0.3，然后Top_p保持默认，让模型在合理参数内选择，不用太多调整。惩罚因子设置较低的值，因为形成建议可能会多次提到相同的地点，时间。所以惩罚因子设置在0.1左右。
+我的项目中，总体是一个分析型的任务。核心需求是稳定，准确。总体设置的温度较低，在0.1~0.3，然后Top_p保持默认，让模型在合理参数内选择，不用太多调整。惩罚因子设置较低的值，因为形成建议可能会多次提到相同的地点，时间。所以惩罚因子设置在0.1左右。
 
 ## 3. 上下文窗口与KVCache
 
 ### 一、这篇在面试里考什么
 
-问上下文窗口，很多同学张口就是它表示模型一次能处理多少 token。这句话没错，但不够。面试官真正想知道的是：**你是否理解上下文预算会同时决定质量、成本、延迟和系统设计（最爱考的trade-off类问题）**。
+问上下文窗口，很多同学张口就是它表示模型一次能处理多少 token。这句话没错，但不够。面试官真正想知道的是：**你是否理解上下文预算会同时决定质量、成本、延迟和系统设计（最爱考的权衡取舍类问题）**。
 
-**第一，面试官会看你是否区分能放进去和能用得好**。主流商用模型到 2026 年已经普遍支持几十万到百万级上下文，但学术和工业实践都在提醒我们：长窗口能力不等于对长窗口中每一段信息都同等敏感。Lost in the Middle 这类研究说明，把关键信息放在长上下文中间位置时，模型利用效果可能明显下降。也就是说，长上下文是容量问题，长上下文利用率是检索与注意力分配问题，这两者不能混为一谈。
+**第一，面试官会看你是否区分能放进去和能用得好**。主流商用模型到 2026 年已经普遍支持几十万到百万级上下文，但学术和工业实践都在提醒我们：长窗口能力不等于对长窗口中每一段信息都同等敏感。中间迷失现象（Lost in the Middle） 这类研究说明，把关键信息放在长上下文中间位置时，模型利用效果可能明显下降。也就是说，长上下文是容量问题，长上下文利用率是检索与注意力分配问题，这两者不能混为一谈。
 
 **第二，面试官想看你是否知道推理时最贵的部分之一是什么**。很多人只关心模型参数量，却忽略了序列越长，前缀计算与 KV Cache 占用也越重。特别是在线推理服务里，长上下文不仅提高 token 账单，还会拉高首 token 延迟，压缩并发能力。所以上下文越大越好的说法非常外行。
 
@@ -952,7 +949,7 @@ KV Cache 更偏单次生成内部状态；prompt/prefix cache 更偏跨请求前
 
 ### 十一、截至 2026-04 的现代趋势
 
-截至 2026 年，长上下文已经从模型参数表上的卖点变成应用系统的常规约束。OpenAI 模型页面已经把数十万到百万级 context window 作为新一代模型的常见能力，并提供 prompt caching 与 compaction 相关能力；Anthropic 不仅提供 prompt caching，还在模型能力描述里暴露 context management/compact 支持；Google Gemini 则同时把 long context、thinking、structured outputs、function calling、context caching 放进第一层开发文档中。行业在告诉你一件事：  
+截至 2026 年，长上下文已经从模型参数表上的卖点变成应用系统的常规约束。OpenAI 模型页面已经把数十万到百万级 context window 作为新一代模型的常见能力，并提供 prompt caching 与 compaction 相关能力；Anthropic 不仅提供 prompt caching，还在模型能力描述里暴露 context management/compact 支持；Google Gemini 则同时把 长上下文、thinking、structured outputs、function calling、context caching 放进第一层开发文档中。行业在告诉你一件事：  
 **大窗口不是终点，围绕大窗口做状态治理、缓存复用、按需加载与压缩，才是现代 LLM/Agent 系统的日常。**
 
 ### 十二、你应该记住的结论
@@ -976,7 +973,7 @@ KV Cache 更偏单次生成内部状态；prompt/prefix cache 更偏跨请求前
 [https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching](https://docs.anthropic.com/en/docs/build-with-claude/prompt-caching)  
 [https://docs.anthropic.com/en/docs/about-claude/models](https://docs.anthropic.com/en/docs/about-claude/models)  
 [https://docs.anthropic.com/en/api/models-list](https://docs.anthropic.com/en/api/models-list)
-3. Gemini Long Context / Context Caching / Models / Changelog  
+3. Gemini 长上下文 / Context Caching / Models / Changelog  
 [https://ai.google.dev/gemini-api/docs/long-context](https://ai.google.dev/gemini-api/docs/long-context)  
 [https://ai.google.dev/gemini-api/docs/caching](https://ai.google.dev/gemini-api/docs/caching)  
 [https://ai.google.dev/gemini-api/docs/models](https://ai.google.dev/gemini-api/docs/models)  
@@ -990,7 +987,7 @@ KV Cache 更偏单次生成内部状态；prompt/prefix cache 更偏跨请求前
 
 #### 论文
 
-1. Liu et al., *Lost in the Middle: How Language Models Use Long Contexts*  
+1. Liu et al., *中间迷失现象（Lost in the Middle）: How Language Models Use Long Contexts*  
 [https://arxiv.org/abs/2307.03172](https://arxiv.org/abs/2307.03172)
 2. Google Cloud: Tiered KV Cache 工程文章  
 [https://cloud.google.com/blog/topics/developers-practitioners/boosting-llm-performance-with-tiered-kv-cache-on-google-kubernetes-engine](https://cloud.google.com/blog/topics/developers-practitioners/boosting-llm-performance-with-tiered-kv-cache-on-google-kubernetes-engine)
@@ -1209,13 +1206,13 @@ Constitutional AI 相关工作的重要意义就在于，它尝试在 helpful �
 
 #### 1. 厂商越来越把“诚实边界”做成产品能力
 
-OpenAI 的 Model Spec 把 instruction hierarchy、underspecified instructions、agentic side effects 等问题上升为正式规范；Anthropic 的文档明确把 reduce hallucinations、mitigate jailbreaks、reduce prompt leak 放进 guardrails 体系；Sonnet 4.6 的发布说明中直接强调更少的 hallucinations 和 false claims of success；Google 的结构化输出、函数调用、long context 与 thinking 文档则不断把“证据、控制和可预测性”推到前台。行业已经不再满足于“模型更聪明”，而是要求它“更可控、更不乱说、更少瞎完成任务”。
+OpenAI 的 Model Spec 把 instruction hierarchy、underspecified instructions、agentic side effects 等问题上升为正式规范；Anthropic 的文档明确把 reduce hallucinations、mitigate jailbreaks、reduce prompt leak 放进 安全护栏 体系；Sonnet 4.6 的发布说明中直接强调更少的 hallucinations 和 false claims of success；Google 的结构化输出、函数调用、长上下文 与 thinking 文档则不断把“证据、控制和可预测性”推到前台。行业已经不再满足于“模型更聪明”，而是要求它“更可控、更不乱说、更少瞎完成任务”。
 
 #### 2. 对齐正在从训练问题变成系统问题
 
 以前大家把 alignment 主要看成模型训练问题；现在越来越明显，它同时也是系统设计问题。你怎么写 system prompt，怎么组织 context，怎么设计 tool schema，怎么定义失败时回退，怎么做审批和可观测，都会影响最终的“对齐感”。
 
-所以面试里更高阶的回答，不会只停在 RLHF/DPO，而会主动补一句：“在应用侧，我们也要通过 prompt、context、tools、evaluation、guardrails 共同实现 alignment。”
+所以面试里更高阶的回答，不会只停在 RLHF/DPO，而会主动补一句：“在应用侧，我们也要通过 prompt、context、tools、evaluation、安全护栏 共同实现 alignment。”
 
 ### 九、高频面试题与答题要点
 
@@ -1302,15 +1299,14 @@ OpenAI 的 Model Spec 把 instruction hierarchy、underspecified instructions、
 [https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations](https://platform.claude.com/docs/en/test-and-evaluate/strengthen-guardrails/reduce-hallucinations)
 4. Anthropic Sonnet 4.6 发布说明  
 [https://www.anthropic.com/news/claude-sonnet-4-6](https://www.anthropic.com/news/claude-sonnet-4-6)
-5. Anthropic Models / Guardrails 文档  
+5. Anthropic Models / 安全护栏 文档  
 [https://docs.anthropic.com/en/docs/about-claude/models](https://docs.anthropic.com/en/docs/about-claude/models)
 6. Gemini Structured Outputs / Function Calling（用于证据化与约束化输出）  
 [https://ai.google.dev/gemini-api/docs/structured-output](https://ai.google.dev/gemini-api/docs/structured-output)  
 [https://ai.google.dev/gemini-api/docs/function-calling](https://ai.google.dev/gemini-api/docs/function-calling)
 
-### 补充 · 大模型幻觉（B 套）
+### 补充 · 大模型幻觉
 
-> 来源：购买资料 B（原文第 1161–1307 行）
 
 #### **3 大模型幻觉**
 
@@ -1740,7 +1736,7 @@ preview、deprecated、shutdown、region availability 都会影响生产可用�
 在 Agent 场景里，structured outputs、tool use、缓存、上下文管理能力可能比某个 benchmark 排名更关键。
 
 第四个误区，是没有回退策略。  
-一旦主模型限流、波动或升级回归，没有 fallback 的系统很脆。
+一旦主模型限流、波动或升级回归，没有 降级兜底 的系统很脆。
 
 ### 十一、截至 2026-04 的一个重要行业变化
 
@@ -1766,7 +1762,7 @@ OpenAI 的最新模型体系把 reasoning、mini、nano、tool support、prompt 
 [https://developers.openai.com/api/docs/models](https://developers.openai.com/api/docs/models)  
 [https://developers.openai.com/api/docs/guides/model-selection/](https://developers.openai.com/api/docs/guides/model-selection/)  
 [https://developers.openai.com/api/docs/guides/latest-model/](https://developers.openai.com/api/docs/guides/latest-model/)
-2. OpenAI Reasoning Best Practices / Latency Optimization / Pricing  
+2. OpenAI Reasoning Best Practices / 延迟 Optimization / Pricing  
 [https://developers.openai.com/api/docs/guides/reasoning-best-practices/](https://developers.openai.com/api/docs/guides/reasoning-best-practices/)  
 [https://developers.openai.com/api/docs/guides/latency-optimization/](https://developers.openai.com/api/docs/guides/latency-optimization/)  
 [https://developers.openai.com/api/docs/pricing/](https://developers.openai.com/api/docs/pricing/)
@@ -1787,13 +1783,12 @@ OpenAI 的最新模型体系把 reasoning、mini、nano、tool support、prompt 
 2. Anthropic Engineering（advanced tool use / harness / context engineering）  
 [https://www.anthropic.com/engineering](https://www.anthropic.com/engineering)
 
-### 补充 · 主流模型对比与选型（B 套）
+### 补充 · 主流模型对比与选型
 
-> 来源：购买资料 B（原文第 16420–16983 行）
 
 #### 7 不同模型的对比和选择
 
-      有些公司在面试的时候，喜欢问的一个问题是，你的项目用的什么模型，为什么要用这个模型，比如你可以看到笔记面经里的小红书，平安证券，都有类似的问题。 其实使用什么模型这个事情，不光和模型本身有关，也和公司层面（比如公司有自己自研模型，那产品肯定接入自家模型），政治方面因素相关（中国很多产品，政治上也不让用国外模型，国外的模型比如Claude系列，也会限制中国的使用）。
+面试官经常结合项目追问：“你们项目选了什么底座模型，为什么选它？”回答时除了模型本身能力，还要落到真实工程约束：延迟与单次成本、数据合规与是否允许出境、团队是否有私有化部署或微调需求，以及多模型路由兜底策略。
 
 这一章，首先讲解 7.1 讲解市面上所有的主流模型的典型特点。 7.2 结合面试题：你的项目使用什么模型 来讲解 项目模型选择的策略。 7.3 讲解一下最新典型旗舰模型的特点。
 
@@ -1967,7 +1962,7 @@ Anthropic Claude 三档定位：
 
 > 视觉生成模型和视频生成模型不作为重点。从面试角度来说，那种专门做视频，多模态相关的岗位会侧重视觉模型和视频生成模型，找工作如果没有这方面的倾向（比如我），不需要深入了解。所以这两章只是简单总结，大家有个印象就行。
 
-\- **美感极致 → Midjourney**：艺术质量之王，画面电影感、精致；约 \$10/月起。
+- **美感极致 → Midjourney**：艺术质量之王，画面电影感、精致；约 10 美元/月起。
 
 \- **简单易用 → gpt-image-2**：内嵌 ChatGPT，原生多模态，**文字渲染业内顶级**（能正确拼单词、排版海报）。
 
@@ -2187,9 +2182,9 @@ Jev 则要求你先定义问题和允许的结果。例如，给它一封邮件�
 
 我们常用 Opus、GPT 做分析、写代码，也会通过 Claude Code 这样的工具完成多步骤任务。但如果只是给上千封邮件分类，关心的往往不是能否写出精彩解释，而是**多久处理完、花多少钱、标签是否可靠**。这里 Claude Code 是应用，Opus、GPT 是模型，不能把两者当作同一层级的基准对象。
 
-一次千封邮件分类演示中，处理 **1,000 封邮件**时，Jev 初版流程耗时 **70 秒、费用 \$0.09**，对照模型 Luna 约需 **5 分钟（300 秒）、\$0.62**。按这组数字计算，Jev 的处理速度约为 Luna 的 **4.3 倍**，**耗时减少约 76.7%，调用成本降低约 85.5%**。
+一次千封邮件分类演示中，处理 **1,000 封邮件**时，Jev 初版流程耗时 **70 秒、费用 0.09 美元**，对照模型 Luna 约需 **5 分钟（300 秒）、0.62 美元**。按这组数字计算，Jev 的处理速度约为 Luna 的 **4.3 倍**，**耗时减少约 76.7%，调用成本降低约 85.5%**。
 
-调整后端并行和请求组织后，Jev 又做到 **6 秒、仍为 \$0.09**：相较于上述 Luna 流程，批处理速度约为其 **50 倍，耗时减少约 98%，调用成本仍降低约 85.5%**。其中，50 倍包含了工程优化的贡献，并非同等配置下的模型速度对比；对照模型可核验的完整 ID 尚不明确，不能直接把数字改写成“比 Opus／GPT 快多少倍”。
+调整后端并行和请求组织后，Jev 又做到 **6 秒、仍为 0.09 美元**：相较于上述 Luna 流程，批处理速度约为其 **50 倍，耗时减少约 98%，调用成本仍降低约 85.5%**。其中，50 倍包含了工程优化的贡献，并非同等配置下的模型速度对比；对照模型可核验的完整 ID 尚不明确，不能直接把数字改写成“比 Opus／GPT 快多少倍”。
 
 其他演示包括**实时玩 Doom、让 50 个小镇居民在约 0.6 秒内完成一轮决策**。这些演示吸引人的地方，是把原本需要等待的模型调用，变成游戏或业务流程中可以频繁发生的一步。70–500 ms 的响应范围属于待按任务和配置验证的性能指标，并非任意负载下的延迟保证；加上创始人发布帖接近 3,000 万次浏览的热度，“快速、低成本决策”就成了它传播的核心卖点。
 
@@ -2400,7 +2395,7 @@ Function calling是通过在模型训练的**预训练阶段**使用**自监督�
 
 ### **6.1 模型能不能跑**
 
-> 这个章节其实涉及的内容也很复杂，涉及训练，推理。要是都弄得特别透彻的话，需要结合具体的算法来计算，需要理解神经网络的结构，训练过程，具体的算法。如果没有深度学习背景，算法基础，推理的基础，肯定看不懂所有的细节，不过你可以抓大放小，细节你都放掉，掌握具体的原则即可。你看我总结的面试问题和回答示例的时候，也没有回答特别多的细节。如果还在学习应用的朋友，**抓大放小，忽略细节**。如果学习了算法，有推理，训练的基础，可以对细节看得更仔细。另外本期内容也配备了视频讲解，可以结合来看。 另外这一小节的内容其实有非常多的算法，推理部署相关的东西，还是按照我们的思路来说，第一阶段的核心任务是学好应用，这里的内容对于应用岗位属于**拔高项和加分项**，优先级低于应用相关知识。
+> 面试定位提醒：本节涉及训练、推理与显存估算，对大模型应用开发岗属于**加分拔高项**。准备面试时抓大放小——重点记住各阶段显存由哪几块组成、能现场估算 7B/14B 的量级即可，不必死抠每个算子细节。
 
 >  这里讲清楚一个模型能不能跑起来，核心就是一个问题：**运行它的设备内存够不够**。 
 
@@ -2545,13 +2540,13 @@ KV Cache可以理解为推理时一个空间换时间的策略。推理时，模
 
 **粗略公式（bf16，每一层）：**
 
-$$\text{单层激活值} = B \times L \times H \times 10 \sim 12 \text{ 字节}$$
+> `单层激活值 ≈ B × L × H × (10 ~ 12) 字节`
 
-$$\text{全模型激活值} = B \times L \times H \times N \times 10 \sim 12 \text{ 字节}$$
+> `全模型激活值 ≈ B × L × H × N × (10 ~ 12) 字节`
 
-> 这里的 10\~12 字节是经验系数，不是数学常数。不同框架、是否使用 FlashAttention、是否开启梯度检查点，都会影响真实激活值大小。它适合作为视频讲解里的快速估算。
+> 这里的 10~12 字节是经验系数，不是数学常数。不同框架、是否使用 FlashAttention、是否开启梯度检查点，都会影响真实激活值大小。它适合在面试现场做量级速算。
 
-**7B 模型举例**（\$H=4096\$，\$N=32\$）：
+**7B 模型举例**（`H=4096`，`N=32`）：
 
 - **B=1, L=2048**：约 **2.5 GB**
 - **B=4, L=2048**：约 **10 GB**
@@ -2591,7 +2586,7 @@ $$\text{全模型激活值} = B \times L \times H \times N \times 10 \sim 12 \te
 - **优化器状态 Adam（fp32）**：7B × 4 字节 × 2 = **56 GB**
 - **激活值**：B·L·H·N·12 字节，典型 **10–40 GB**
 
-**激活值典型范围**（7B，\$H=4096\$，\$N=32\$，bf16）：
+**激活值典型范围**（7B，`H=4096`，`N=32`，bf16）：
 
 - B=4，L=2048 → 约 10 GB
 - B=8，L=2048 → 约 20 GB
@@ -2601,7 +2596,7 @@ $$\text{全模型激活值} = B \times L \times H \times N \times 10 \sim 12 \te
 
 ##### **6.1.3.2 SFT — LoRA 微调**
 
-**核心思路**：冻结原始模型参数，只在每层注入小的低秩矩阵（rank r，通常 r=8\~64），只训练这些新增的 adapter 参数。
+**核心思路**：冻结原始模型参数，只在每层注入小的低秩矩阵（rank r，通常 r=8~64），只训练这些新增的 adapter 参数。
 
 **LoRA 可训练参数量估算**（r=16，7B 模型约 32 层，每层注入 Q/V 矩阵）：
 
@@ -2609,14 +2604,14 @@ $$\text{全模型激活值} = B \times L \times H \times N \times 10 \sim 12 \te
 
 \- 全模型 adapter 总量 ≈ 约 **4000万参数（0.04B）**，仅占原模型的 0.5%
 
-7B 模型 SFT LoRA 微调显存拆解（LoRA 参数量按 \~0.04B 估）：
+7B 模型 SFT LoRA 微调显存拆解（LoRA 参数量按 ~0.04B 估）：
 
 - **原始模型参数（bf16，冻结、无梯度）**：7B × 2 字节 = **14 GB**
 - **LoRA 参数梯度（fp32）**：0.04B × 4 字节 ≈ **0.16 GB**
 - **LoRA 优化器状态 Adam（fp32）**：0.04B × 4 字节 × 2 ≈ **0.32 GB**
 - **激活值**（同全参）：B·L·H·N·12 字节，典型 **2.5–10 GB**
 
-**激活值典型范围**（7B，\$H=4096\$，\$N=32\$，bf16）：
+**激活值典型范围**（7B，`H=4096`，`N=32`，bf16）：
 
 - B=1，L=2048 → 约 2.5 GB
 - B=4，L=2048 → 约 10 GB
@@ -2627,7 +2622,7 @@ $$\text{全模型激活值} = B \times L \times H \times N \times 10 \sim 12 \te
 
 ##### **6.1.3.3 RL 对齐 — PPO 算法**
 
-> 这里涉及到强化学习的两个算法，PPO和GRPO。没有强化学习的背景肯定看不懂，可以先理解或者背诵。 如果想要学习强化学习，可以用零基础学习算法章节的后训练SKILL去学习，这个SKILL主要核心就是在讲解这两个算法和区别。
+> 面试抓大放小提醒：应用岗遇到 PPO 与 GRPO 重点答清“PPO 要同时维护 4 个同规模模型显存极高，GRPO 去掉 Critic 价值网络改用组内相对奖励把显存直接砍半”，无需在白板推公式。
 
 **PPO 需要同时在显存里维护多个模型**（这里按最容易理解的"独立 Actor + 独立 Critic + Reference + Reward Model"估算）：
 
@@ -2638,11 +2633,11 @@ $$\text{全模型激活值} = B \times L \times H \times N \times 10 \sim 12 \te
 - **Reference Model**（SFT 冻结版，计算 KL 惩罚）— **冻结**：仅参数，**14 GB**
 - **Reward Model**（给回答打分）— **冻结**：仅参数，**14 GB**
 
-**合计 ≈ (108\~138) + (108\~138) + 14 + 14 ≈ 244\~304 GB**
+**合计 ≈ (108~138) + (108~138) + 14 + 14 ≈ 244~304 GB**
 
 **为什么需要 Critic？**
 
-PPO 用 GAE（广义优势估计）计算每个 token 的优势值，需要一个能输出 $V(s)$（状态价值）的网络，这个 Critic 网络和 Actor 同等规模。
+PPO 用 GAE（广义优势估计）计算每个 token 的优势值，需要一个能输出状态价值 `V(s)` 的网络，这个 Critic 网络和 Actor 同等规模。
 
 **结论**：7B PPO 通常至少 4 张 A100 80GB 起步，并且需要分片、梯度检查点等工程优化，是后训练中显存开销最大的算法。
 
@@ -2658,18 +2653,18 @@ GRPO 相对 PPO **去掉了 Critic**，是 R1 训练得以可行的关键优化.
 
 **合计 ≈ 122–152 GB**，相比 PPO 节省了一个完整 Critic（≈100 GB），算力门槛下降了一档。
 
-**合计 ≈ (108\~138) + 14 ≈ 122\~152 GB**（不用独立 RM 的情况）
+**合计 ≈ (108~138) + 14 ≈ 122~152 GB**（不用独立 RM 的情况）
 
 **额外注意**：GRPO 每个 prompt 要采样 G 条回答（通常 G=8），激活值比普通 SFT 更大，实际偏向范围上限。
 
 **对比 PPO 的节省：**
 
-- 去掉 Critic：直接省去一整个训练中的模型（108\~138 GB）
+- 去掉 Critic：直接省去一整个训练中的模型（108~138 GB）
 - 去掉 Reward Model（用规则打分）：再省 14 GB
 
-\- **显存从 \~244\~304 GB 降到 \~122\~152 GB，减少约一半**
+\- **显存从 ~244~304 GB 降到 ~122~152 GB，减少约一半**
 
-**结论**：7B GRPO 单张 A100 80GB 无法完成（122\~152GB > 80GB），通常至少需要 2 张 A100 起步，并配合分片或梯度检查点；相比 PPO 的 244\~304GB，显存压力大约减半。这是 DeepSeek R1 选择 GRPO 的核心工程原因之一。
+**结论**：7B GRPO 单张 A100 80GB 无法完成（122~152GB > 80GB），通常至少需要 2 张 A100 起步，并配合分片或梯度检查点；相比 PPO 的 244~304GB，显存压力大约减半。这是 DeepSeek R1 选择 GRPO 的核心工程原因之一。
 
 ---
 
@@ -2691,24 +2686,24 @@ GRPO 相对 PPO **去掉了 Critic**，是 R1 训练得以可行的关键优化.
 
 ##### **6.1.4.2 KV Cache：随上下文增长的动态开销**
 
-> 这里面公式又很复杂，需要专门做过部署推理的人才会深入理解，还是抓大放小，有个印象就行。
+> 面试速记技巧：不需要死记推导，重点记住 `KV Cache 随 并发 × 上下文长度 线性增长`，以及为什么只缓存 K/V 不缓存 Q 即可。
 
 推理时每生成一个 token，都需要回顾之前所有 token 的注意力键值（Key-Value）。KV Cache 把这些结果缓存起来避免重复计算（空间换时间）。
 
 **KV Cache 大小公式：**
 
-$$\text{KV Cache} = 2 \times B \times L \times N \times N_{kv\_heads} \times D_{head} \times \text{字节数}$$
+> `KV Cache = 2 × B × L × N × kv_heads × head_dim × 精度字节数`
 
 - 系数 2：Key 和 Value 各一份
-- $B$：当前同时参与推理的序列数，也可以叫推理时的有效 batch size；在线服务里通常可近似理解为“正在生成中的活跃并发请求数”
-- $L$：上下文长度（已生成的 token 数）
-- $N$：层数
-- $N_{kv\_heads}$：KV 头数量
-- $D_{head}$：每个注意力头的维度
+- `B`：当前同时参与推理的序列数，也可以叫推理时的有效 batch size；在线服务里通常可近似理解为“正在生成中的活跃并发请求数”
+- `L`：上下文长度（已生成的 token 数）
+- `N`：层数
+- `kv_heads`：KV 头数量
+- `head_dim`：每个注意力头的维度
 
 > 如果是传统 MHA，KV 头数量通常等于注意力头数量，KV Cache 会更大；如果是 GQA/MQA，KV 头数量更少，KV Cache 会明显变小。所以 KV Cache 也和模型结构有关。
 
-**7B 模型举例**（\$N=32\$，\$D\_{head}=128\$，bf16，按 8\~32 个 KV 头给范围）：
+**7B 模型举例**（`N=32`，`head_dim=128`，bf16，按 8~32 个 KV 头给范围）：
 
 KV Cache 的显存几乎与 `batch × context_length` 成正比：
 
@@ -2735,7 +2730,7 @@ KV Cache 的显存几乎与 `batch × context_length` 成正比：
 
 #### **6.1.5 汇总对比表**
 
-> 以下均以 **7B 模型、混合精度（bf16 参数 + fp32 梯度/优化器）** 为基准。训练激活值按 10\~40GB 估算；推理 KV Cache 按 8\~32 个 KV 头给范围
+> 以下均以 **7B 模型、混合精度（bf16 参数 + fp32 梯度/优化器）** 为基准。训练激活值按 10~40GB 估算；推理 KV Cache 按 8~32 个 KV 头给范围
 
 - **SFT 全参微调**：**108–138 GB**（参数 14 + 梯度 28 + Adam 56 + 激活 10–40）
 - **SFT LoRA**：**17–25 GB**（冻结参数 14 + adapter 梯度&优化器 ≈0.5 + 激活 2.5–10）
@@ -2784,7 +2779,7 @@ KV Cache 的显存几乎与 `batch × context_length` 成正比：
 
 如果用 bf16/fp16 推理，7B 模型参数大约是 **14GB**。KV Cache 的大小差异会比较大，主要和上下文长度、并发请求数、模型的注意力结构以及 KV Cache 本身的存储精度有关。单用户、短上下文场景下，再加少量 KV Cache，整体大约 **15GB 左右**，24GB 显卡一般可以跑。
 
-如果做量化，INT8 大约 7GB，INT4 实际常见大约 4\~5GB，再加 KV Cache，可以进一步降低显存。但如果是长上下文或高并发，KV Cache 会快速增长，这时显存瓶颈可能不再是模型参数，而是 KV Cache。
+如果做量化，INT8 大约 7GB，INT4 实际常见大约 4~5GB，再加 KV Cache，可以进一步降低显存。但如果是长上下文或高并发，KV Cache 会快速增长，这时显存瓶颈可能不再是模型参数，而是 KV Cache。
 
 ##### **6.1.7.4 Q4：你说在CPU机器上跑7B的模型，这个可以跑得动吗？**
 
@@ -2796,9 +2791,9 @@ KV Cache 的显存几乎与 `batch × context_length` 成正比：
 
 首先从能不能装下看，CPU 机器没有 GPU 显存，主要看的是**内存（RAM）够不够**。这里我按实际使用场景来回答：我把 7B 模型量化成了 **INT4**，并且使用 **llama.cpp** 做 CPU 推理。
 
-推理阶段的内存主要是：**量化后的模型参数 + KV Cache + llama.cpp 运行时开销**。7B 模型做 INT4 量化后，模型文件通常大约 **4\~5GB**。KV Cache 的大小和上下文长度、并发数有关，但本地 CPU 推理一般是单用户、单路对话，也就是并发数基本可以按 **1** 来算。如果上下文长度是 2K\~4K，7B 模型的 KV Cache 通常大约是 **0.5\~2GB** 这个量级，具体取决于模型结构和 llama.cpp 的 KV Cache 精度设置。再加上系统和框架开销，整体大概需要 **8\~10GB 内存**，所以 16GB 内存的普通消费级机器一般可以跑起来，8GB 会比较紧张。
+推理阶段的内存主要是：**量化后的模型参数 + KV Cache + llama.cpp 运行时开销**。7B 模型做 INT4 量化后，模型文件通常大约 **4~5GB**。KV Cache 的大小和上下文长度、并发数有关，但本地 CPU 推理一般是单用户、单路对话，也就是并发数基本可以按 **1** 来算。如果上下文长度是 2K~4K，7B 模型的 KV Cache 通常大约是 **0.5~2GB** 这个量级，具体取决于模型结构和 llama.cpp 的 KV Cache 精度设置。再加上系统和框架开销，整体大概需要 **8~10GB 内存**，所以 16GB 内存的普通消费级机器一般可以跑起来，8GB 会比较紧张。
 
-其次从速度看，CPU 可以跑，但速度和 GPU 不是一个量级。INT4 量化会减少模型参数读取和计算压力，llama.cpp 又专门针对 CPU 做了优化，比如多线程、矩阵计算优化、GGUF 格式加载等。按普通消费级 CPU 来估算，一次普通长度的回答大概可能在 **20\~30 秒左右**；另外考虑到我们的任务对实时性要求不高，所以这个时延是完全可以接受的。
+其次从速度看，CPU 可以跑，但速度和 GPU 不是一个量级。INT4 量化会减少模型参数读取和计算压力，llama.cpp 又专门针对 CPU 做了优化，比如多线程、矩阵计算优化、GGUF 格式加载等。按普通消费级 CPU 来估算，一次普通长度的回答大概可能在 **20~30 秒左右**；另外考虑到我们的任务对实时性要求不高，所以这个时延是完全可以接受的。
 
 #### 6.1.8 视频讲解
 
@@ -2822,7 +2817,7 @@ https://www.bilibili.com/video/BV1Lb5S6qEuA/?spm_id_from=333.1387.homepage.video
 
 └── 软件优化（推理框架）
 
-└── 任务类型（任务复杂，prompt 和 时间复杂度成o(n^2）关系（从Attention结构上来讲））
+└── 任务类型（任务复杂，prompt 长度与自注意力计算复杂度呈 O(n²) 关系）
 
 其实这个问题相对来说就更加复杂，在《大模型工程师面试实战- 算法原理，开发实践与系统部署》（清华大学出版社） 书中是有专门讲解这个推理速度相关的问题，以及如何优化。这个和硬件，Infra的岗位相关，是他们优化的工作。所以具体还是很复杂的，但是作为应用，我们了解到这里就可以啦！
 
@@ -2864,15 +2859,15 @@ r (秩）：
 
 （作用）r 越大，模型能学习到更多任务特征，但显存占用也会增加。
 
-（常用范围） 4 \~64，典型配置是r = 16 或 8。简单任务用8，复杂任务用16\~32
+（常用范围） 4 ~64，典型配置是r = 16 或 8。简单任务用8，复杂任务用16~32
 
 alpha(缩放因子）
 
 （概念） 用于缩放LoRA权重的影响。
 
-（作用）调节LoRA插入模块对原始模型的影响速度，通常为r 的 1\~2倍。
+（作用）调节LoRA插入模块对原始模型的影响速度，通常为r 的 1~2倍。
 
-（常用范围）16 \~ 128。
+（常用范围）16 ~ 128。
 
 target_modules
 
@@ -2888,7 +2883,7 @@ target_modules
 
 - 控制权重更新速度
 - **作用**：太高会导致不收敛，太低训练慢。
-- **常用范围**：学习率通常设置在一个较低的范围 （1e-4 \~ 5e-5）。
+- **常用范围**：学习率通常设置在一个较低的范围 （1e-4 ~ 5e-5）。
 
 **batch_size（批大小）**
 
@@ -2899,7 +2894,7 @@ target_modules
 
 - 完整遍历数据集的次数。
 - **作用**：轮数太少模型学不够，太多可能过拟合。
-- **常用范围**：一般设置在3\~5轮，防止过拟合。
+- **常用范围**：一般设置在3~5轮，防止过拟合。
 
 #### 8.1.3 简单介绍Prompt Tuning技术？
 
@@ -3079,7 +3074,7 @@ Prompt Tuning是一种通过调整输入提示来引导模型更准确地理解�
 
 **是否能覆盖失败案例**
 
-很有价值的数据往往来自 badcase：模型曾经答错、拒答错、格式错、工具调错、幻觉的样本。
+很有价值的数据往往来自 错答样本：模型曾经答错、拒答错、格式错、工具调错、幻觉的样本。
 
 这些数据经过修正后，可以让模型学会“原来这种场景应该这样处理”。
 
@@ -3095,7 +3090,7 @@ Prompt Tuning是一种通过调整输入提示来引导模型更准确地理解�
 
 如果没有评测集，就很容易变成“感觉模型更好了”，但其实可能只是对训练集过拟合。
 
-精选自 [202604 腾讯AIAgent暑期实习一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)
+精选自 202604 腾讯AIAgent暑期实习一面
 
 ---
 
@@ -3107,7 +3102,7 @@ Prompt Tuning是一种通过调整输入提示来引导模型更准确地理解�
 
 **A 模型层面**
 
-**1.模型量化**： 将FP32 转换成INT8 或更低的精度，减少计算量和内存占用，一般这样推理速度可以提升2\~4倍。
+**1.模型量化**： 将FP32 转换成INT8 或更低的精度，减少计算量和内存占用，一般这样推理速度可以提升2~4倍。
 
 **2.模型剪枝**：删除冗余权重或者不重要的神经元，减少参数。
 
@@ -3169,7 +3164,7 @@ Prompt Tuning是一种通过调整输入提示来引导模型更准确地理解�
 
 #### 9.3.2 量化的好处和坏处
 
-（小红书面试官问过，算是基本概念题，简单理解背诵下）
+> 高频基础追问：量化为什么省显存、掉不掉精度、什么场景适用。
 
 **好处**
 

@@ -1,8 +1,9 @@
 # 工具调用与协议
 
-> **模块**：04_工具调用与协议/04_工具调用与协议.md  
-> **构成**：5 个知识点合为一篇，按顺序编号  
-> **规模**：约 4,372 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜帮你快速答出 Function Calling、MCP 与 Skill 的核心区别；本篇讲义深入**协议分层、参数防错与执行治理**。  
+> **三条高频连环追问路线**：① Tool Schema 怎么写才能让模型少填错参数、工具超过几十个怎么分层召回不塞爆窗口；② Function Calling、MCP、A2A 与 Skill 的精确分工（为什么 MCP 不替代 Function Calling，Skill 靠渐进加载省上下文）；③ 工具幂等、超时重试、只读/写权限分级与失败回灌闭环。  
+> **面试表达提醒**：别只背协议缩写，优先讲清“模型只产出调用意图、宿主负责执行与权限兜底”这条工程主线。
 
 ## 目录
 
@@ -195,7 +196,7 @@ OpenAI function calling 文档把流程概括得很清楚，核心一般分为�
 
 Google 的 function calling 文档明确建议，对于有显著后果的函数调用，应在执行前做用户验证。  
 这是一个非常好的面试加分点：  
-**function calling 的可靠性不只靠 schema，还靠审批流和 side-effect guardrail。**
+**function calling 的可靠性不只靠 schema，还靠审批流和 side-effect 安全护栏。**
 
 ##### 5. 工具失败必须结构化回传
 
@@ -862,7 +863,7 @@ Schema 不要暴露危险自由度。
 
 > 💡 在我们的 Agent 项目里，模型不会直接访问后端服务，而是通过 Function Calling 输出结构化动作。我们先按业务域注册工具，比如检索、工单、日程和通知，每个工具都定义清晰的 name、description 和参数 schema。运行时收到 tool call 后，不会立刻执行，而是先做 schema 校验、权限判断和审批判断。对查询类工具我们允许并行，对副作用类工具默认串行并带幂等键。工具执行结果也不是一段自由文本，而是返回结构化状态和业务字段，方便模型决定下一步是继续调用、向用户追问还是直接结束。工具规模大了之后，我们又引入 namespace / 动态裁剪，避免把全部工具都塞进上下文，降低 token 成本并提高选工具准确率。整个过程都打 trace 和审计日志，这样遇到误调用时可以回放到具体的 schema、参数和执行链路。
 
-既有概念，也有工程细节，还带上了 trade-off 和治理视角。
+既有概念，也有工程细节，还带上了 权衡取舍 和治理视角。
 
 #### 你在面试里最值得主动补充的观点
 
@@ -892,9 +893,8 @@ Schema 不要暴露危险自由度。
 - [OpenAI Skills](https://developers.openai.com/api/docs/guides/tools-skills)
 - [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/)
 
-### 补充 · Function Calling 是怎么训练出来的（B 套）
+### 补充 · Function Calling 是怎么训练出来的
 
-> 来源：购买资料 B（原文第 1475–1511 行）
 
 #### 5 Function Calling
 
@@ -933,11 +933,6 @@ Function calling是通过在模型训练的**预训练阶段**使用**自监督�
 ---
 
 ---
-
-### 来源档案（原始文件，仅供溯源）
-
-- `07_Agent八股整理/00_LLM与大模型应用基础/06_07 结构化输出与 Function Calling（重要）.md`
-- `07_Agent八股整理/03_协议-runtime-工程化/01_01 Function Calling 与 Tool Schema（重要）.md`
 
 ## 2. ToolUse与Action执行
 
@@ -1087,7 +1082,7 @@ Tool Use 可以理解为：**让模型在文本生成之外，主动调用结构
 
 例如：
 
-- 发送类动作是否支持 dry-run；
+- 发送类动作是否支持 空跑预演；
 - 创建类动作是否要求 client_request_id；
 - 更新类动作是否支持 version check；
 - 删除类动作是否必须人工确认。
@@ -1150,7 +1145,7 @@ Tool Use 可以理解为：**让模型在文本生成之外，主动调用结构
 
 对多步副作用动作，最好能设计事务边界。  
 比如创建草稿—上传附件—发送，如果中间某步失败，是否可回滚到草稿态？  
-如果完全不可回滚，就要在更早阶段做审批和 dry-run。
+如果完全不可回滚，就要在更早阶段做审批和 空跑预演。
 
 #### 5. 沙箱与资源隔离
 
@@ -1217,7 +1212,7 @@ Tool Use 可以理解为：**让模型在文本生成之外，主动调用结构
 
 #### 4. 审批前置
 
-对于发送、支付、删除、发布等动作，最好提供 dry-run 和人工确认。
+对于发送、支付、删除、发布等动作，最好提供 空跑预演 和人工确认。
 
 #### 5. 二次确认与结果复核
 
@@ -2089,9 +2084,8 @@ stdio 有一个人人都会踩一次的坑：**stdout 是协议信道**。你在
 
 协议和传输都清楚了，下一节动手：写一个 server，接进 MiniAgent。
 
-### 补充 · MCP 面试问法与趋势（B 套）
+### 补充 · MCP 面试问法与趋势
 
-> 来源：购买资料 B（原文第 1511–1819 行）
 
 #### 6 MCP
 
@@ -2151,7 +2145,7 @@ MCP的传输协议针对于**本地服务器**和**远端服务器**有明显区
 
 ##### 6.5 MCP的新技术&趋势
 
-2026年8月份，[阿里淘天秋招大模型开发一面面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnIBftyPWYOxjblQ6pd2OZNe)官问了这么三个MCP的问题： MCP 是为了解决什么问题提出的？ - 考察MCP的基本理解，概念和定义。 MCP 的工具形式给通用 Agent 带来了什么问题？有没有了解替代传统 MCP 调用形式的方法？ - 这两个问题考察了，有没有关注MCP的技术发展，替代技术和局限性。 从26年Agent SKILL 火起来以后，MCP确实受到了挺大的冲击，热度没有去年那么大。 但诚然MCP并没有完全消失，面试中也会出现。这三个问题，问的也很符合时代的趋势，在当前环境下，MCP受到了哪些冲击，又有哪些迭代？ 为了讲清楚这些问题，我要给大家介绍4个技术：
+2026年8月份，阿里淘天秋招大模型开发一面面试官问了这么三个MCP的问题： MCP 是为了解决什么问题提出的？ - 考察MCP的基本理解，概念和定义。 MCP 的工具形式给通用 Agent 带来了什么问题？有没有了解替代传统 MCP 调用形式的方法？ - 这两个问题考察了，有没有关注MCP的技术发展，替代技术和局限性。 从26年Agent SKILL 火起来以后，MCP确实受到了挺大的冲击，热度没有去年那么大。 但诚然MCP并没有完全消失，面试中也会出现。这三个问题，问的也很符合时代的趋势，在当前环境下，MCP受到了哪些冲击，又有哪些迭代？ 为了讲清楚这些问题，我要给大家介绍4个技术：
 
 - **Tool Search：工具已接入，需要时才把相关工具的说明加载给模型。**
 - **Code Mode：模型写流程，程序执行流程，不必每一步都让模型重新决定。**
@@ -2325,7 +2319,7 @@ MCP 正在加强授权机制，并推进 Agent 身份、身份联合与权限委
 
 ###### 6.5.5 面试真题
 
-以下三个问题，都是选自[202608 阿里淘天秋招大模型开发一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnhdkmsiCuLzQusatvv0mj3b)
+以下三个问题，都是选自202608 阿里淘天秋招大模型开发一面
 
 1. 谈一谈你对MCP的理解？
 
@@ -2391,23 +2385,13 @@ https://www.bilibili.com/video/BV1aahz6kETD/?spm_id_from=333.1387.homepage.video
 
 基础视频：推荐两个，马克的和爬爬虾的，这两视频可以从你0MCP基础到了解知道MCP是啥，可以动手接一接。
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7493337216203148563&mode=pc)
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7481284652561337609&mode=pc)
 
 进阶视频：马克老师的进阶视频其实挺好的，特别是讲了抓包，让我们详细了解了中间发生了什么。看完内容对于我们笔记部分 其他问题-你在项目中遇到的最难的问题，如何解决的-MCP偶尔连接失败 的问题理解有很大帮助。 这几个视频就是当时我0 MCP基础去看的，也没有看其他视频。应该来说你把这几个按顺序看懂了，MCP就理解了，自己再动手做做，看看真题就行了。
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7495023371781033266&mode=pc)
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7499835360306842919&mode=pc)
 
 ---
-
-### 来源档案（原始文件，仅供溯源）
-
-- `07_Agent八股整理/03_协议-runtime-工程化/02_02 MCP 原理与实践（重要）.md`
-- `05_Agent基础入门/07_第07章-MCP/00_7.1 MCP：工具的标准接口.md`
-- `05_Agent基础入门/07_第07章-MCP/01_7.2 协议与传输层.md`
 
 ## 4. A2A与Agent互操作
 
@@ -2894,9 +2878,8 @@ Artifact 是多 Agent 协作里的工作产物抽象，它承载的是持续演�
 - [A2A Enterprise Features](https://a2a-protocol.org/latest/topics/enterprise-ready/)
 - [Google Blog: Interactions API and A2A](https://developers.googleblog.com/building-agents-with-the-adk-and-the-new-interactions-api/)
 
-### 补充 · A2A（B 套）
+### 补充 · A2A
 
-> 来源：购买资料 B（原文第 2204–2238 行）
 
 #### 9 A2A
 
@@ -3872,7 +3855,7 @@ OpenCode 对 `.claude/skills`、`.agents/skills` 的兼容，本质上说明行�
 ##### 延伸点 3：把 skill 与 eval 绑定
 
 你可以主动说，skill 不只是写出来，还要测试触发率、步骤遵循率、输出质量和越权风险。  
-这会把话题自然引到 eval 与 observability，层次会更高。
+这会把话题自然引到 eval 与 可观测性，层次会更高。
 
 ---
 
@@ -3909,17 +3892,16 @@ OpenCode 则展示了这样一种很有代表性的开源路线：
 
 对校招生来说，能把这件事讲清楚，往往就已经超越了我会用某个工具，进入了我理解工具背后的系统设计。
 
-### 补充 · Agent Skills 设计范式（B 套）
+### 补充 · Agent Skills 设计范式
 
-> 来源：购买资料 B（原文第 8099–8520 行）
 
 #### 3 SKILL
 
 SKILL 比较新，是2025年10月16号提出，在12月份左右才慢慢被市场支持，在26年1月份已经变得很火了。所以虽然目前我的面经没有涉及。但是很多朋友在1月份面试已经被问到了，而且这个概念现在很火。学习大模型，特别热门的新技术一定是要学的。从目前（2026年1月）来看，Skills会成为未来一段时间面试高频考点，务必要掌握。推荐学习路线为：
 
-1：**入门视频:** 了解Skill是什么，怎么用。(视频见[3.10](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnmw8pCw7zGU79SWNirLrdle))
+1：**入门视频:** 了解Skill是什么，怎么用。(视频见3.10)
 
-2.  **进阶视频：**掌握Skill的设计思路。(视频见[3.10](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnmw8pCw7zGU79SWNirLrdle))
+2.  **进阶视频：**掌握Skill的设计思路。(视频见3.10)
 
 3.  **Skill编写规范**：本节的笔记部分以及我在下面推荐的Anthropic关于Skill的官方文档：了解Skill编写的最佳实践，范式，命名规则等。
 
@@ -3929,7 +3911,7 @@ SKILL 比较新，是2025年10月16号提出，在12月份左右才慢慢被市�
 
      1. 参考视频笔记提供了一些官方的SKILL github链接，特别是第4个链接，是由Anthropic提供的一组Skill示例，严格遵循了它提供的Skill的最佳实践文档，可以作为Skill的教科书级别的示例来阅读。 (链接见3.10 参考视频和项目里面的 **Skills实战**）
 
-     2. 最后是你应该自己写一些SKILL，比如自己组内用的内部提效的SKILL，公司用的更标准的SKILL，写一些你就会更有经验。面试的时候除了基本概念，面试官喜欢问你自己做了一些什么SKILL，用了一些什么技巧，可以参考[面试实战部分](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnIXstuPwoXcJaD6fAnH6SFe)。
+     2. 最后是你应该自己写一些SKILL，比如自己组内用的内部提效的SKILL，公司用的更标准的SKILL，写一些你就会更有经验。面试的时候除了基本概念，面试官喜欢问你自己做了一些什么SKILL，用了一些什么技巧，可以参考面试实战部分。
 
 ##### 3.1 SKILL 概念
 
@@ -4057,9 +4039,7 @@ Skills 则是将提示词以一种**更加工程化的包装方式打包**，他
 
 **入门视频推荐这两个：**从skills 是什么，组成，核心特点，实践，对比MCP这几个角度都讲了，基本是最基础的内容。这两个视频其实都围绕这几点讲，内容有重复性，可以结合互补着看，适合入门。
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7592521205031177499&mode=pc)
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7590008747938876706&mode=pc)
 
 **进阶视频：**
 
@@ -4101,7 +4081,7 @@ https://github.com/anthropics/skills/tree/main/skills
 
    **官方文档**
 
-    这个文档是Anthropic  提供的教科书，包含Skill组成，如何命名，使用场景，常见范式等。非常值得一读，笔记的Skill文档部分很多地方我也是参考的这个文档。时间充足可以自己阅读，不充足可以看我的笔记，我的笔记总结了这个文档的最精髓部分。
+Anthropic 官方 Skill 指南系统梳理了 Skill 的目录组成、命名规范、触发描述与常见设计范式，本节核心要点均围绕该工程规范展开的最精髓部分。
 
    https://resources.anthropic.com/hubfs/The-Complete-Guide-to-Building-Skill-for-Claude.pdf?hsLang=en
 
@@ -4109,7 +4089,7 @@ https://github.com/anthropics/skills/tree/main/skills
 
 ##### 3.11 面试实战
 
-最近自己在外面也面试了好几家公司，粉丝朋友在群里也反馈了SKILL的相关面试问题。我在这里给大家汇总一下相关面试题。本篇主要是汇总SKILL面试问题 + 讲解。主要深度解读两个我认为比较难的面试问题：
+以下汇总 Agent Skill 在二三面中最常被深挖的实战问题，重点先拆解两道区分度最高的设计难题：
 
 - **Q1：你在做 SKILL 时遇到了什么困难，如何解决的？**
 - **Q2：你做了什么 SKILL，可以分享一下吗？**
@@ -4129,7 +4109,7 @@ https://github.com/anthropics/skills/tree/main/skills
 **实践 1｜设定合适的自由度**
 
 - **对应问题**：误报泛滥——AI 报一堆没价值的问题（nitpick、既有问题、linter 就能抓的、用户没改的行）。根因是 code-review 属于"高自由度"任务，模型爱过度发挥。
-- **解决方案**：rubric + 置信度打分 0–100 + 阈值过滤（只报 ≥80）；正文里显式写一份"false-positive 清单"让模型自我排除。这个有点像[3.3.1.1 LLM-as-a-judge里面这个提示词模板](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnZ7pIChmdr5F75YJd8tQEZg)。
+- **解决方案**：评分细则 + 置信度打分 0–100 + 阈值过滤（只报 ≥80）；正文里显式写一份"false-positive 清单"让模型自我排除。这个有点像3.3.1.1 大模型裁判（LLM-as-a-Judge）里面这个提示词模板。
 
 **实践 2｜写好 description**
 
@@ -4325,7 +4305,7 @@ https://github.com/anthropics/skills/tree/main/skills
 6. **阈值过滤** —— 丢掉 <80 分的
 7. **只发 ≥80 分** —— 高置信问题才发成 review 评论
 
-**置信度 rubric（原文）**：0 = false positive；25 = 可能真；50 = 真但次要；75 = 高置信且重要；100 = 绝对确定。
+**置信度 评分细则（原文）**：0 = false positive；25 = 可能真；50 = 真但次要；75 = 高置信且重要；100 = 绝对确定。
 
 **官方参考链接**：
 
@@ -4335,8 +4315,3 @@ https://github.com/anthropics/skills/tree/main/skills
 ---
 
 ---
-
-### 来源档案（原始文件，仅供溯源）
-
-- `07_Agent八股整理/03_协议-runtime-工程化/09_09 Skills、插件化与能力封装（重要）.md`
-- `07_Agent八股整理/06_【必看】【持续更新】热点生态/02_03 Agent Skills 与 OpenCode：为什么“技能资产化”会成为代码 Agent 的共识方向.md`

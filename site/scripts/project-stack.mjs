@@ -229,7 +229,7 @@ function renderSpokenAndFollowUps(md) {
   let curA = [];
   const flushQa = () => {
     if (curQ) {
-      qaItems.push({ q: curQ, a: curA.join(' ').trim() });
+      qaItems.push({ q: curQ, a: [...curA] });
       curQ = null;
       curA = [];
     }
@@ -268,7 +268,7 @@ function renderSpokenAndFollowUps(md) {
     parts.push(`<div class="kb-ans-block kb-proj-spoken"><div class="kb-ans-kicker">面试现场口述表达</div><div class="kb-ans-body">${spokenLines.map((p) => `<p class="md-p">${inlineHtml(p)}</p>`).join('')}</div></div>`);
   }
   if (qaItems.length) {
-    parts.push(`<div class="kb-ans-block kb-ans-fup"><div class="kb-ans-kicker">高频连环追问</div><div class="kb-qa-list">${qaItems.map((qa) => `<div class="kb-qa-item"><div class="kb-qa-q">${inlineHtml(qa.q)}</div><div class="kb-qa-a">${inlineHtml(qa.a)}</div></div>`).join('')}</div></div>`);
+    parts.push(`<div class="kb-ans-block kb-ans-fup"><div class="kb-ans-kicker">高频连环追问</div><div class="kb-qa-list">${qaItems.map((qa) => `<div class="kb-qa-item"><div class="kb-qa-q">${inlineHtml(qa.q)}</div><div class="kb-qa-a">${qa.a.map((p) => `<p class="md-p">${inlineHtml(p)}</p>`).join('')}</div></div>`).join('')}</div></div>`);
   }
   return parts.join('');
 }

@@ -1,8 +1,9 @@
 # MultiAgent与编排
 
-> **模块**：07_MultiAgent与编排/07_MultiAgent与编排.md  
-> **构成**：2 个知识点合为一篇，按顺序编号  
-> **规模**：约 1,581 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜帮你建立多 Agent 拓扑与上下文隔离直觉；本篇讲义深入**协作成本建模、Graph 持久执行与防膨胀治理**。  
+> **三条高频连环追问路线**：① 什么时候真需要多 Agent、为什么大量线上系统最终收敛回“确定性编排图 + 局部自主节点”；② Supervisor、Handoff、群聊/黑板与规划-执行-评审流水线的通信开销与可控性对比；③ 子 Agent 膨胀、上下文污染防回灌、DAG 硬上限与主调度宕机后的检查点续跑。  
+> **面试表达提醒**：多 Agent 面试最怕空谈“角色扮演”，重点落到“最小上下文传递、结构化交接协议、并行收益大于协调成本”。
 
 ## 目录
 
@@ -667,7 +668,7 @@ Activities 通常表示真正去做外部副作用或 IO 的工作，例如：
 - 你关心的是 Agent 节点编排；
 - 核心步骤大多是 LLM 推理、工具调用和对话状态推进；
 - 你想快速构建图式 Agent；
-- 需要 checkpoint、HITL、状态图调试；
+- 需要 checkpoint、人工介入（HITL）、状态图调试；
 - 工作流生命周期相对中等，不一定跨很多天。
 
 ##### 更偏 Temporal 的情况
@@ -855,7 +856,7 @@ Workflow 适合管理确定性流程，Agent 适合处理不确定性探索。�
 
 ##### 3. LangGraph 和 Temporal 的区别是什么？
 
-标准回答：LangGraph 更偏 Agent 状态图和节点编排，适合 LLM / tool / HITL 场景；Temporal 更偏生产级 durable workflow，适合长生命周期、强恢复语义、复杂重试和补偿控制。很多系统会组合使用。
+标准回答：LangGraph 更偏 Agent 状态图和节点编排，适合 LLM / tool / 人工介入（HITL） 场景；Temporal 更偏生产级 durable workflow，适合长生命周期、强恢复语义、复杂重试和补偿控制。很多系统会组合使用。
 
 ##### 4. 为什么复杂 Agent 任务不能只靠 agent loop？
 
@@ -892,13 +893,12 @@ Workflow 适合管理确定性流程，Agent 适合处理不确定性探索。�
 - [Temporal Activity Definition](https://docs.temporal.io/activity-definition)
 - [Temporal Error Handling](https://docs.temporal.io/develop/python/error-handling)
 
-### 补充 · Multi-Agent 架构与设计原则（B 套）
+### 补充 · Multi-Agent 架构与设计原则
 
-> 来源：购买资料 B（原文第 1927–2204 行）
 
 #### 8 Multi-Agent 架构
 
-（Multi-agent 设计架构应该来说是Agent项目里最常用的设计方法了。面试的时候难免会和面试官讲到。面试时我也不止一次被问到， 多Agent 和 单Agent架构的区别。这里的重点就是弄清楚，多Agent 有哪些架构？各个不同架构的优缺点是什么？我们应该怎么设计架构？如果知道了这些，比如后面实战中，[小红书面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnWRt4agbeiXqKUu657wlO0e)时和你讨论架构设计的时候，其实你就可以比较游刃有余了。 其实这些问题都在这个论文中（https://arxiv.org/pdf/2512.08296v1 ），这个论文不光回答了这些问题，回答的还很深入，从数学，实验数据的角度来分析的。本节整理了相关问题，和参考资料）
+（Multi-agent 设计架构应该来说是Agent项目里最常用的设计方法了。面试的时候难免会和面试官讲到。面试时我也不止一次被问到， 多Agent 和 单Agent架构的区别。这里的重点就是弄清楚，多Agent 有哪些架构？各个不同架构的优缺点是什么？我们应该怎么设计架构？如果知道了这些，比如后面实战中，小红书面试时和你讨论架构设计的时候，其实你就可以比较游刃有余了。 其实这些问题都在这个论文中（https://arxiv.org/pdf/2512.08296v1 ），这个论文不光回答了这些问题，回答的还很深入，从数学，实验数据的角度来分析的。本节整理了相关问题，和参考资料）
 
 **参考资料：**
 
@@ -1067,7 +1067,7 @@ https://zhuanlan.zhihu.com/p/1982756998425632940（辅助资料）
 - 内存通道（in-memory return）。子代理输出作为 tool_result 同步返回主上下文。（ClaudeCode里面的SubAgent的做法）
 - 文件通道（file-backed mailbox）。成员把消息写入对方 inbox 文件，接收方在下一轮读取并注入上下文。（ClaudeCode里的AgentTeam的做法）
 
-这一小节，对应的实战部分，可以看ClaudeCode的[Agent通信](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn0nhwCxWJ7DSFPOgEBZw5Mh)章节。
+这一小节，对应的实战部分，可以看ClaudeCode的Agent通信章节。
 
 ##### 8.5 Agent架构设计实战
 
@@ -1113,7 +1113,7 @@ https://zhuanlan.zhihu.com/p/1982756998425632940（辅助资料）
 
 ###### 8.5.3 中心Agent架构子Agent膨胀问题
 
-在[小红书一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnWRt4agbeiXqKUu657wlO0e)中面试官对中心架构下子Agent膨胀问题进行了探讨，这里只做问题汇总，具体内容请转到面试实战，小红书一面
+高频追问场景：中心化协调架构下子 Agent 越加越多时，路由提示词膨胀、意图重叠与延迟攀升如何治理（解法：按领域分层收敛、子 Agent 能力名片≤100 字、超 10 个子域拆二级路由或动态按需加载）。
 
 ###### 8.5.4 时空冲突检测任务
 
@@ -1131,15 +1131,15 @@ https://zhuanlan.zhihu.com/p/1982756998425632940（辅助资料）
 
 ###### 8.6.1 多 Agent 协作系统需要考虑哪些架构问题？
 
-选自 [202607宇树科技二面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn5drXHWD1eo2duGr6Ncl17g)
+选自 202607宇树科技二面
 
 💡 **思路：**
 
 顺着 **“是否需要多 Agent → 如何组织和编排 → 如何通信协作 → 如何验证交付”** 这条主线思考，再从 **安全与权限、成本与延迟及可观测性** 两个方面检查整个设计。前四点回答系统怎样完成任务，后两点回答系统怎样安全、可控地运行，它们是贯穿全程的约束，不是最后才考虑。其中这六个方面，每一方面其实都可以展开，建议顺着这个思路，深入学习每一部分内容，都是重点，面试官追问的时候也可以回答的上来。
 
-1. **是否使用多 Agent；使用什么架构，如何编排；Agent 之间如何通信、共享状态。** 这些都是**：**[笔记Multi-Agent架构章节](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcntazl8dNTZaJzc4aPb5OBT0)， 这个章节讲的，属于高频考点。
-2. **安全与权限如何控制。** 在ClaudeCode安全机制里面讲过，讲了它的[权限系统和安全审查](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnujSyPCZKaO0qW57CXKVJvh)。
-3. **成本、延迟与可观测性如何设计.**  [属于Agent评估的内容](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnE0hiApWfrpWHjBZ6dNwFbc)。
+1. **是否使用多 Agent；使用什么架构，如何编排；Agent 之间如何通信、共享状态。** 这些都是**：**笔记Multi-Agent架构章节， 这个章节讲的，属于高频考点。
+2. **安全与权限如何控制。** 在ClaudeCode安全机制里面讲过，讲了它的权限系统和安全审查。
+3. **成本、延迟与可观测性如何设计.**  属于Agent评估的内容。
 
 📝 **答案：**
 
@@ -1174,11 +1174,6 @@ https://zhuanlan.zhihu.com/p/1982756998425632940（辅助资料）
 ---
 
 ---
-
-### 来源档案（原始文件，仅供溯源）
-
-- `07_Agent八股整理/01_Agent核心范式/06_07 Multi-Agent 架构.md`
-- `07_Agent八股整理/03_协议-runtime-工程化/05_05 Workflow-Orchestration 与 Durable Execution.md`
 
 ## 2. Loop与Graph工程
 
@@ -1363,7 +1358,7 @@ Louis 最后那句话我想原样记下来——\*\*不管你怎么改工作流�
 
 Loop其实也不是啥新概念，甚至很多人都已经在用了。我的理解它就是用了Harness工程技巧，定义一个完整的执行流，来完成一个复杂的任务。 所以其实这个问题也没有一个标准的答案和做法。
 
-你看ClaudeCode的 /LOOP就是Loop的实现，我们讲的Harness工程举到的两个例子：[Anthropic Harness工程](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnMqmnQdUj3TnJIu7hpfq2yb) 和 [ClawCode Harness工程](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcneq0aafHVDz4S55OCjSOtYG)：他们都是精心编排，让AI driven整个开发过程，也可以看做是Loop工程 。包括我看我们同事也有分享他是如何用AI完成复杂项目。这些复杂的流程编排都是Loop。
+你看ClaudeCode的 /LOOP就是Loop的实现，我们讲的Harness工程举到的两个例子：Anthropic Harness工程 和 ClawCode Harness工程：他们都是精心编排，让AI driven整个开发过程，也可以看做是Loop工程 。包括我看我们同事也有分享他是如何用AI完成复杂项目。这些复杂的流程编排都是Loop。
 
 随着模型的发展，写loop的范式也一定会发生变化。比如按照上一小节讲的。也许现在我们要写spec-开发-review-测试-代码提交的流程编排写loop，但是未来，一个很强的模型出现，大型复杂项目的编写，就是/loop + 你就把这份文档给它，完成整个项目的开发。就实现了。 
 
@@ -1371,7 +1366,7 @@ Loop其实也不是啥新概念，甚至很多人都已经在用了。我的理�
 
 1.研究CC的/loop实现，让AI去分析，毕竟CC是开源的，代码在这里（不过我不太确定泄露的这个版本的代码，有没有实现Loop) 
 
-2.这两个Harness项目：[Anthropic Harness工程](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnMqmnQdUj3TnJIu7hpfq2yb) 和 [ClawCode Harness工程](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcneq0aafHVDz4S55OCjSOtYG)。
+2.这两个Harness项目：Anthropic Harness工程 和 ClawCode Harness工程。
 
 3.未来我们笔记里做的Agent项目，肯定使用Harness,Loop的思想去做的，这个属于自己实战项目，不过还早呢，现在还没有。
 
@@ -1405,9 +1400,8 @@ Loop其实也不是啥新概念，甚至很多人都已经在用了。我的理�
 
 这个是第四小节参考的视频，其实你也不用看，核心思想我都总结。我列出是为了完整性，说明内容参考依据。 [https://www.youtube.com/watch?v=7clJ8IH784Q&t=83s](https://www.youtube.com/watch?v=7clJ8IH784Q&t=83s)
 
-其他的关于Loop 工程，其实就看一个视频就够了，甚至是不看视频，看笔记也够了，基本就是他是啥，他的核心组成，如何看待它，笔记里总结的都有。 如果想看视频讲解的话，我找一个中文的，相对来说比较完整的，可以参考：
+核心思想已在本节总结完毕，面试按“定义 → 核心组成 → 终止与容错边界”三段作答即可。
 
-[嵌入视频](https://open.douyin.com/player/video?vid=7650685565158968626&mode=pc)
 
 ---
 
@@ -1415,7 +1409,7 @@ Loop其实也不是啥新概念，甚至很多人都已经在用了。我的理�
 
 最近，“Graph Engineering（Graph 工程）”突然成了 AI 圈的新热词。大家真的非常喜欢用这样一种说法来描述一些新技术： 提示词工程已死，上下文工程来了。 上下文工程已死，Harness工程来了。 Harness工程已死，Loop工程来了。 Loop工程已死，graph工程来了。 当时Harness Loop 出来，我都有比较早的去解析，包括今天的Graph工程，我觉得多少这些概念都有一些操作的概念。本身他们也不是一个全新的概念，其实多少都是新瓶旧酒。 不了解的人就很容易被唬住，觉得技术概念迭代这么快，感觉很难跟上对吗？我自己这里的看法是，首先这些概念真的不是一个新的概念，他只是我们已有技术，换了一个高级的说法，其实你自己都用过了，所以其实没有什么太多的学习成本。 第二点就是你也不能不会，因为即使是炒作，AI圈也很喜欢跟风，面试官甚至可能自己也不是特别懂，但是他看到这些火的概念就会问题知不知道，问你有没有关注前沿技术。所以从这个角度来说，我们还是需要花一些时间（但是通常可能1小时就够了）去理解这个词到底是什么，可以和面试官讨论，发表你的看法。
 
-所以我的建议就是，看看我的笔记或者视频，**你知道这个东西是什么，来龙去脉是什么，然后我总结了相关的面试问题**，这些面试题是面试官问到这个概念会最先问的。**学到这里就够了，也没什么好深入学的**，因为他本质就是旧的技术。如果后面发展得更火，有更难的面试问题，我们也会跟进总结相关的面试问题的。
+> 面试应对策略：遇到 “Loop 工程 / Graph 工程” 这类新热词时不要慌——本质仍是确定性状态图与有界循环的工程化封装，面试里讲清它解决什么可控性痛点、和传统工作流/状态机的异同即可。
 
 #### 5.2.1 Graph 工程的来源
 

@@ -1,8 +1,9 @@
 # 提示词与上下文工程
 
-> **模块**：02_提示词与上下文工程/02_提示词与上下文工程.md  
-> **构成**：2 个知识点合为一篇，按顺序编号  
-> **规模**：约 839 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜帮你答好系统 Prompt 结构与四类消息组装；本篇讲义升级到**系统级上下文工程（Context Engineering）**的深挖视角。  
+> **三条高频连环追问路线**：① 系统 Prompt 怎么分层组织（身份、规则、工具、输出契约、边界拒答），如何避免指令冲突与提示词越改越长；② 结构化输出的四档约束手段（Prompt → JSON Mode → 工具参数 → 约束解码）与三层校验有界重试；③ 为什么今天面试更爱问“上下文工程”——前缀缓存命中率、动态裁剪预算与防上下文腐化。  
+> **面试表达提醒**：把 Prompt 当作“有版本、有单测、有回滚”的工程配置来讲，而不是玄学调教技巧。
 
 ## 目录
 
@@ -238,7 +239,7 @@ Anthropic 在 2025 年后连续发布 prompt engineering、effective context eng
 #### 3. Gemini：参数与提示经验开始出现家族差异
 
 Gemini 3 文档多次强调 temperature 保持 1.0 是推荐设置，低温不一定更稳。这是一个很好的提醒：prompt 和参数经验都要看模型家族，不能机械套用旧经验。  
-对于多模态与结构化任务，Gemini 还把 structured output、function calling、files、long context 放在一个统一开发体系里，说明 prompt 早已不是孤立文本，而是 API 配置与上下文资产的一部分。
+对于多模态与结构化任务，Gemini 还把 structured output、function calling、files、长上下文 放在一个统一开发体系里，说明 prompt 早已不是孤立文本，而是 API 配置与上下文资产的一部分。
 
 ### 七、几个非常实用的 prompt 模板思路
 
@@ -285,7 +286,7 @@ Gemini 3 文档多次强调 temperature 保持 1.0 是推荐设置，低温不�
 
 #### 4. 评审/打分模板
 
-适合 LLM-as-a-Judge、简历评分、内容审核。
+适合 大模型裁判（LLM-as-a-Judge）、简历评分、内容审核。
 
 关键要素：
 
@@ -295,7 +296,7 @@ Gemini 3 文档多次强调 temperature 保持 1.0 是推荐设置，低温不�
 - 输出 JSON 或表格；
 - 禁止越过给定标准自由发挥。
 
-评分任务最怕标准漂移，所以 prompt 里必须把 rubric 写清楚。
+评分任务最怕标准漂移，所以 prompt 里必须把 评分细则 写清楚。
 
 ### 八、高频面试题与答题要点
 
@@ -381,9 +382,8 @@ Gemini 3 文档多次强调 temperature 保持 1.0 是推荐设置，低温不�
 2. OpenAI Cookbook: GPT-5 Prompting Guide  
 [https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide/](https://developers.openai.com/cookbook/examples/gpt-5/gpt-5_prompting_guide/)
 
-### 补充 · 提示词工程（B 套）
+### 补充 · 提示词工程
 
-> 来源：购买资料 B（原文第 997–1083 行）
 
 #### 1 提示词工程
 
@@ -463,11 +463,11 @@ https://www.youtube.com/watch?v=p09yRj47kNM
 
 需要注意的是，Prompt 只能降低模型行为的不确定性，不能提供绝对保证。事实核验、工具权限、API 重试、业务规则和高风险操作确认，仍然需要由程序和系统机制完成。
 
-[选自202607宇树科技Agent开发一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnjxTkZuUteFZ7AgpwF9MJnh)
+选自202607宇树科技Agent开发一面
 
 ###### 1.3.2 在项目过程中，怎么去做提示词的压缩和裁剪？
 
-选自[2026年12月夸克千问Agent开发二面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn4Ivec0GO5wU7GEfxONT1Tf)。 答案我就写在面经里了，辛苦大家点击链接跳转观看。
+选自2026年12月夸克千问Agent开发二面。 答案我就写在面经里了，辛苦大家点击链接跳转观看。
 
 ---
 

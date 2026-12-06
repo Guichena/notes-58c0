@@ -254,6 +254,7 @@ const TOP_EXACT = [
   ['图与网格搜索','kb-algorithm','*'],
   ['字符串解析与大数运算','kb-algorithm','*'],
   ['手写 SQL（深分页','kb-mysql','*'],
+  ['MySQL 与 PostgreSQL 对比','kb-mysql','*'],
   ['二叉树遍历与递归','kb-algorithm','二叉树遍历怎么理解'],
   ['DP 一维与计数','kb-algorithm','*'],
   ['双指针·贪心·单调栈','kb-algorithm','*'],
@@ -445,7 +446,7 @@ function familyOf(p) {
   if (p.track !== 'agent' && /场景题/.test(topic)) {
     if (/积压|消费扩容/.test(text)) return fam('mq');
     if (/幂等|超卖|重复提交|重复下单|防重|防重复/.test(text)) return fam('idem');
-    if (/超时|响应慢|P99|bad case|排查/.test(text)) return fam('trace');
+    if (/接口超时|响应慢|P99|bad case|排查/.test(text)) return fam('trace');
     return fam('dist');
   }
   if (p.track !== 'agent' && /^(?:分布式系统|微服务|高并发|云原生|测试)/.test(topic)) {
@@ -723,12 +724,41 @@ function highFreqList(exam, track) {
     ...extra3.map((p) => ({point: p, conclusion: p.summary, bucket: pointBucket(p)}))
   ];
 }
+function renderOralBody(raw) {
+  const src = String(raw || '').replace(/\r\n/g, '\n').trim();
+  if (!src) return '';
+  const blocks = [];
+  const fenceRe = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+  let last = 0;
+  const pushText = (chunk) => {
+    for (const part of chunk.split(/\n{2,}/).map((s) => s.trim()).filter(Boolean)) {
+      const m = part.match(/^\*\*(.+?)\*\*\n([\s\S]+)$/);
+      if (m) {
+        const paras = m[2].split(/\n+/).map((s) => s.trim()).filter(Boolean)
+          .map((line) => `<p class="md-p kb-oral-speech">${renderInlineMd(line)}</p>`).join('');
+        blocks.push(`<div class="kb-oral-step"><div class="kb-oral-step-h">${renderInlineMd(m[1].trim())}</div>${paras}</div>`);
+      } else {
+        const paras = part.split(/\n+/).map((s) => s.trim()).filter(Boolean)
+          .map((line) => `<p class="md-p kb-oral-speech">${renderInlineMd(line)}</p>`).join('');
+        blocks.push(paras);
+      }
+    }
+  };
+  for (const m of src.matchAll(fenceRe)) {
+    if (m.index > last) pushText(src.slice(last, m.index));
+    const lang = (m[1] || 'text').toLowerCase();
+    blocks.push(`<pre class="kb-oral-code"><code class="language-${esc(lang)}">${esc(m[2].replace(/\n$/, ''))}</code></pre>`);
+    last = m.index + m[0].length;
+  }
+  if (last < src.length) pushText(src.slice(last));
+  return `<div class="kb-oral-steps">${blocks.join('')}</div>`;
+}
 function renderOralBlock(oralItem) {
   if (!oralItem || !oralItem.oral) return '';
   const pts = Array.isArray(oralItem.points) && oralItem.points.length
-    ? `<div class="kb-oral-pts-kicker">必踩采分点</div><ul class="md-list kb-oral-pts">${oralItem.points.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`
+    ? `<div class="kb-oral-pts-kicker">必踩采分点</div><ul class="md-list kb-oral-pts">${oralItem.points.map((t) => `<li>${renderInlineMd(t)}</li>`).join('')}</ul>`
     : '';
-  return `<div class="kb-ans-block kb-ans-oral"><div class="kb-ans-kicker">面试作答主线</div><p class="md-p kb-oral-speech">${esc(oralItem.oral)}</p>${pts}</div>`;
+  return `<div class="kb-ans-block kb-ans-oral"><div class="kb-ans-kicker">知识点讲解（面试这样讲明白）</div>${renderOralBody(oralItem.oral)}${pts}</div>`;
 }
 function boardHtml(exam, track, oralMap = {}) {
   const items = highFreqList(exam, track);
@@ -767,8 +797,8 @@ function boardHtml(exam, track, oralMap = {}) {
     const oralBlock = renderOralBlock(oralItem);
     const drawerBody = renderExamPointBody(p, 'board-' + p.anchor);
     const extraBtn = `<button type="button" class="kb-board-more" data-kb-board-more aria-expanded="false">展开底层原理与追问 ▾</button>`;
-    const oralSearch = oralItem ? `${oralItem.oral} ${(oralItem.points || []).join(' ')}` : '';
-    const searchBlob = `${p.title} ${p.topic} ${it.bucket} ${it.conclusion} ${oralSearch} ${p.body}`.slice(0, 1600).toLowerCase();
+    const oralSearch = oralItem ? `${oralItem.oral} ${(oralItem.points || []).join(' ')}`.replace(/[`*#]+/g, ' ').replace(/\s+/g, ' ') : '';
+    const searchBlob = `${p.title} ${p.topic} ${it.bucket} ${it.conclusion} ${oralSearch} ${p.body}`.replace(/\s+/g, ' ').slice(0, 1600).toLowerCase();
     return `<li class="ab-row kb-board-row kb-filter-item${idx < 10 ? ' ab-top' : ''}" data-kb-type="${esc(it.bucket)}" data-kb-key="${p.anchor}" data-kb-search-text="${esc(searchBlob)}">
       <div class="kb-board-top">
         <button type="button" class="kb-board-hit" data-kb-board-toggle aria-expanded="true">
@@ -794,8 +824,8 @@ function boardHtml(exam, track, oralMap = {}) {
     </li>`;
   }).join('')}</ol><div class="empty-state kb-empty" hidden>当前筛选条件下没有匹配的考点</div>`;
   const note = track === 'backend'
-    ? '考前零点击速过主战场：默认「面试速过」，以专业凝练、可直接作答的逻辑主线与必踩采分点呈现 54 道后端高频题（精简代码噪声）；想深挖底层参数与连环追问可点单卡「展开底层原理与追问」或切「全量摊开」，脱稿演练切「背诵自测」。算法手撕见《手撕算法原题榜》。'
-    : 'AI Agent 考前零点击速过：默认「面试速过」，直接下滑过完 40 道高频考点的专业面试作答主线与必踩采分点；按需展开底层原理与追问，或一键切换「全量摊开 / 纯目录 / 背诵自测」。';
+    ? '考前零点击速过主战场：默认「面试速过」，按“是什么 → 怎么工作 → 为什么这么设计 → 关键坑与边界”把 54 道后端高频题用大白话讲透（避免生僻黑话堆砌），看完能直接讲给面试官听；想看底层参数与连环追问可点单卡「展开底层原理与追问」或切「全量摊开」，脱稿演练切「背诵自测」。算法手撕见《手撕算法原题榜》。'
+    : 'AI Agent 考前零点击速过：默认「面试速过」，用清晰的中文大白话按步骤讲透 40 道高频考点的核心原理与设计原因（把难懂的英文缩写和黑话讲成面试官一听就懂的话）；按需展开底层原理与追问，或一键切换「全量摊开 / 纯目录 / 背诵自测」。';
   return `<div class="ab-page kb-board-page kb-filter-page" data-kb-bmode-state="oral">${head}<p class="ab-lead">${esc(note)}</p>${rapidBar}${filters}${routeTips}${list}</div>`;
 }
 function shortLabel(s, maxChars = 13) {
@@ -1147,9 +1177,9 @@ export async function mergeKnowledgeLibrary(entries, dir) {
   const added = [];
   const push = (entry) => { entries.push(entry); added.push(entry.id); };
   push({id:'interview-map',kind:'doc',mod:'knowledge',part:'考点总览',cat:'高频考点榜',title:'传统后端高频榜',number:'后端榜',source:SOURCE,
-    lead:'考前零点击速过主战场：默认以专业凝练的面试作答主线与必踩采分点呈现 54 个后端核心高频考点，精简代码噪声，按需展开底层原理与追问。',html:boardHtml(exam,'backend',oralMap)});
+    lead:'考前零点击速过主战场：按逻辑分步、用大白话讲透 54 个后端核心高频考点与必踩采分点，面试时能直接给面试官讲明白，按需展开底层参数与追问。',html:boardHtml(exam,'backend',oralMap)});
   push({id:'kb-agent-board',kind:'doc',mod:'knowledge',part:'考点总览',cat:'高频考点榜',title:'AI Agent 高频榜',number:'Agent榜',source:SOURCE,
-    lead:'考前零点击速过：默认以专业凝练的面试作答主线与必踩采分点呈现 40 个 AI Agent 核心高频考点，按需展开底层原理与追问。',html:boardHtml(exam,'agent',oralMap)});
+    lead:'考前零点击速过：用清晰的中文大白话分步讲透 40 个 AI Agent 核心高频考点与必踩采分点，把生僻英文缩写还原成好懂的原理，按需展开底层原理与追问。',html:boardHtml(exam,'agent',oralMap)});
   const projectStackSource = await readFile(path.join(dir,'project-stack.md'),'utf8');
   const projectStack = renderProjectStackPage(projectStackSource);
   push({id:'kb-project-stack',kind:'doc',mod:'knowledge',part:'考点总览',cat:'项目八股专题',title:'项目技术栈与中间件八股（三段经历串联）',number:'项目',source:SOURCE,

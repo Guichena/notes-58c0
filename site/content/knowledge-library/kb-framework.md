@@ -1,8 +1,9 @@
 # 开源框架解读
 
-> **模块**：12_开源框架解读/12_开源框架解读.md  
-> **构成**：4 个知识点合为一篇，按顺序编号  
-> **规模**：约 3,459 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜对比了常见编排框架抽象；本篇讲义拆解 **PI-Agent、Hermes、Claude Code 与 DeepSeek Runtime** 等标杆开源/一线架构源码级设计，专供二三面“你看过哪些优秀 Agent 源码/设计”深挖。  
+> **三条高频连环追问路线**：① 顶级 Coding Agent 的主循环、上下文分层压缩、多级记忆防写脏与子代理隔离怎么做；② 多层权限安全管道（“瑞士奶酪”纵深防御）与成本限流追踪如何落地；③ 工业级 Runtime 在工具并发调度、错误恢复和扩展机制上与玩具 Demo 的核心分水岭。  
+> **面试表达提醒**：引用开源源码设计回答面试题时，讲清“它为什么要这么设计、换到我们的业务怎么裁剪”，切忌死背类名和文件路径。
 
 ## 目录
 
@@ -1199,7 +1200,7 @@ Hermes 的读取策略分**自动注入**和**按需检索**两大类：
 
 **压缩过程**：
 
-1. **划分保留区和压缩区**：最近的 \~20,000 tokens 消息进"保留区"，原封不动；之前的旧消息进"压缩区"
+1. **划分保留区和压缩区**：最近的 ~20,000 tokens 消息进"保留区"，原封不动；之前的旧消息进"压缩区"
 2. **分块总结**：压缩区分成若干块，用模型对每块生成摘要
 3. **合并摘要**：多个块摘要再合成一个连贯总摘要
 4. **写入 Transcript**：JSONL 里写入一条 `compaction` 类型的条目 + `firstKeptEntryId`
@@ -1307,7 +1308,7 @@ Hermes 的定位是 "*agent loop first with this learning element*"——loop �
 
 ### 7.6 面试问题
 
-吸收了上面的内容，你可以足够应付大部分的 Hermes 面试问题。这一小节快速总结上述知识，给出标准面试参考答案，用这些面试问题检验自己吧\~
+吸收了上面的内容，你可以足够应付大部分的 Hermes 面试问题。这一小节快速总结上述知识，给出标准面试参考答案，用这些面试问题检验自己吧~
 
 **Q1: 你看过 Hermes Agent 源码吗？简单讲讲它的架构和 OpenClaw 的区别。**
 
@@ -1494,7 +1495,7 @@ https://www.bilibili.com/video/BV1J9o4BnE2n/?vd_source=144bec9c3f54e465073138bed
 
 1. 如何让你从0设计一个对话Agent的流程，核心状态有哪些？
 
-(选自[腾讯2026年4月暑期实习大模型开发](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)）
+(选自腾讯2026年4月暑期实习大模型开发）
 
 > 其实就是理解了上述整体架构后，你可以套用CC的架构来讲。当然你也可以套用Openclaw的架构来讲。Openclaw也用了React, 上面有gateway。总之你要用一个完整成熟的架构来回答，设计的流程肯定是比较成熟完整的。
 
@@ -1512,7 +1513,7 @@ https://www.bilibili.com/video/BV1J9o4BnE2n/?vd_source=144bec9c3f54e465073138bed
 
 1. ReAct机制在生产环境里该怎么实现?
 
-(选自[腾讯2026年4月暑期实习大模型开发](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)）
+(选自腾讯2026年4月暑期实习大模型开发）
 
 > 不论是Openclaw还是ClaudeCode，里面都用的React，大概的实现方法也类似，我们把它抽象成这样。这个图可以作为React的标准工程实现流程。
 
@@ -1618,7 +1619,7 @@ CLAUDE.md 族采用五层记忆体系：
 
 Claude Code 不会像配置系统那样用下层文件把上层文件整段替换掉，而是把企业级、用户级、项目级、规则级、本地级这些 `CLAUDE.md` **内容一起读出来**，**按一定顺序合并进同一个上下文里，让模型同时看到多层规则**。发生冲突时，普通规则主要靠**模型根据“更具体、更贴近当前任务、位置更靠后/更新”的信息来判断该听谁**，比如用户级说 4 空格、项目级说 2 空格，项目级更具体，通常会被采纳。但这仍是认知层的软优先级，不是代码级覆盖；真正的硬约束要靠权限、Hooks、Managed Settings 这类系统机制保证。
 
-这里是一个面试问题考点，请看 [腾讯AI Agent暑期实习，面试问题2：如果用户和AI对话生成问题本身有冲突，系统应该怎么处理](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)
+这里是一个面试问题考点，请看 腾讯AI Agent暑期实习，面试问题2：如果用户和AI对话生成问题本身有冲突，系统应该怎么处理
 
 > 更多参考资料：讲解CC的MD的原则，可以查看 《ClaudeCode Harness之道》（黄佳著）第2章 2.2小节（书籍资源要你自己找哈）。
 
@@ -1666,7 +1667,7 @@ Claude Code 不会像配置系统那样用下层文件把上层文件整段替�
 
 Claude Code 的长期记忆召回是这样的：**每个用户回合后台发起一次检索**，由一个**更便宜的小模型**（Sonnet）拿用户这句话去和每条记忆的一行 description 做语义相关性匹配，最多挑出 5 条"确定有用"的注入上下文（常常是 0 条，挑不准就不选）。注入前还有多道闸门——**单字输入、超会话预算、已注入过或主模型已读过的**，都会被跳过，所以不是每回合雷打不动灌 5 条，而是按相关性 + 去重 + 预算动态决定。此外 MEMORY.md 索引始终常驻上下文，主模型也能按需主动去读对应记忆文件。
 
-> 召回策略这里，[202605 安克暑期实习](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQCX8duS2xWpCpkbqEh89Qf) 面经中有问到。 
+> 召回策略这里，202605 安克暑期实习 面经中有问到。 
 
 > 想深入学习Memdir? 其实对于这个Memdir，它的设计的理念，层级，可以看[这里](https://lintsinghua.github.io/#ch06)
 
@@ -1706,9 +1707,9 @@ JSONL。每一行都是一条结构化记录，例如一条用户消息、一条
 
 重放功能指的是系统可以根据 Transcript 中按时间保存的记录，回看或复现一次会话中发生过的过程。因为 Transcript 记录的是完整流水，而不是最终总结，所以它可以展示用户什么时候说了什么、模型什么时候做了什么决定、调用了哪些工具、工具返回了什么、在哪个位置发生了中断或压缩。重放的重点不是让模型重新推理一遍，而是让人或系统沿着已有记录理解“当时到底发生了什么”。
 
-这一小节的内容，也可以参考 [虾皮2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFOe7o39Bna0casHuXLnIMb)，有较多关于重建的讨论。
+这一小节的内容，也可以参考 虾皮2026暑期实习面试，有较多关于重建的讨论。
 
-同时，在PI agent的讲解章节，关于[会话存储](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#F2aZdWlEyowAvYxCWQfcsFcGnld)，Session机制相关内容更详细，也可以参考这里。
+同时，在PI agent的讲解章节，关于会话存储，Session机制相关内容更详细，也可以参考这里。
 
 ---
 
@@ -1833,7 +1834,7 @@ AutoCompact 是最终兜底机制。当上下文接近上限时，系统自动�
 
 触发后有两个子策略，**先尝试轻量的，不行再用重量的**：
 
-1. **Session Memory Compact（轻量）**：用已经由后台代理提取好的 Session Memory 文件作为摘要，保留最近 **10K\~40K tokens** 的原始对话（至少保留 5 条含文本的消息）。**不需要额外的 LLM 调用**，所以很便宜。
+1. **Session Memory Compact（轻量）**：用已经由后台代理提取好的 Session Memory 文件作为摘要，保留最近 **10K~40K tokens** 的原始对话（至少保留 5 条含文本的消息）。**不需要额外的 LLM 调用**，所以很便宜。
 2. **Full LLM Compact（重量）**：把整段对话发给 LLM 做结构化摘要。摘要输出上限 **20K tokens**，包含 9 个固定段落：
 
    - 核心请求
@@ -1858,7 +1859,7 @@ AutoCompact 是最终兜底机制。当上下文接近上限时，系统自动�
 
 > 这里我们不妨把两个架构的压缩策略对比。
 
-OpenClaw只有一级压缩，但做得更精细：保留最近 \~20K tokens 原文不动，只压缩更早的旧消息，旧消息按 token 数分成多个块逐块总结，再合并成一个连贯摘要。压缩前还会静默运行一轮，提醒 Agent 把重要内容写入记忆文件（Pre-Compaction Memory Flush），防止关键信息随压缩丢失。压缩后结构：`[合并摘要] + [最近 ~20K tokens 原文]`。
+OpenClaw只有一级压缩，但做得更精细：保留最近 ~20K tokens 原文不动，只压缩更早的旧消息，旧消息按 token 数分成多个块逐块总结，再合并成一个连贯摘要。压缩前还会静默运行一轮，提醒 Agent 把重要内容写入记忆文件（Pre-Compaction Memory Flush），防止关键信息随压缩丢失。压缩后结构：`[合并摘要] + [最近 ~20K tokens 原文]`。
 
 Claude Code 则是**两级梯度设计**：轻量级的 Session Memory Compact 效果类似 OpenClaw（摘要 + 保留最近原文），但摘要不是现场生成的，而是后台子代理提前维护好的，所以不需要额外 LLM 调用、更省成本。只有轻量级扛不住时才上 Full LLM Compact——这一步更激进，把全部对话压缩成结构化摘要，旧消息全部丢弃。
 
@@ -1946,7 +1947,7 @@ System prompt：*"You are performing a dream — a reflective pass over your mem
 
 Claude Code 设计了 5 层压缩流水线，从温和到激进逐层升级——先清理工具输出碎片、再考虑缓存优化、然后才做 LLM 摘要、最后硬拒绝和兜底。大部分情况下前两层（不需要 LLM 调用）就能把 token 压下来，真正的 LLM 压缩是中低频事件。这是一种**用工程复杂度换成本效率**的思路。
 
-OpenClaw 只有一级压缩，但流程更精细：划分保留区（最近 \~20K tokens 原封不动）、压缩区分块逐块总结、多块摘要再合并成一个连贯总结。每次触发都需要 LLM 调用，成本更高，但**实现简单、行为可预测**。
+OpenClaw 只有一级压缩，但流程更精细：划分保留区（最近 ~20K tokens 原封不动）、压缩区分块逐块总结、多块摘要再合并成一个连贯总结。每次触发都需要 LLM 调用，成本更高，但**实现简单、行为可预测**。
 
 **记忆写入：自动化 vs 显式写入**
 
@@ -1980,25 +1981,25 @@ https://www.bilibili.com/video/BV1BkVk6DEx3/?spm_id_from=333.1387.homepage.video
 
 > 可以从CC的Autodream机制来回答。
 
-参考自[：202604 腾讯AI Agent暑期实习面经。](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)本题答案也整理在了里面。
+参考自：202604 腾讯AI Agent暑期实习面经。本题答案也整理在了里面。
 
 ##### 8.3.8.2 如果ClaudeCode会话压缩了以后，可以拿到历史记录吗？
 
-> 这里的一个重点是理解ClaudeCode的存储是分成两层的： [4.4.3.1四层记忆](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnuVcIH1LBY9aM66z87ce7bb) 和 4.4.3.2 [会话账本](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn17nK88mIIc42t6kU1fJFsc)。 
+> 这里的一个重点是理解ClaudeCode的存储是分成两层的： 4.4.3.1四层记忆 和 4.4.3.2 会话账本。 
 
 压缩后，模型默认看不到完整旧历史，只看到压缩摘要；但完整历史没有被删，仍在本地 Transcript JSONL 里，必要时可以再读。模型一般不会自动从账本里检索历史，除非明确需要并主动读取，它主要会从Memdir这一层级来检索一些长期记忆，比如用户的风格，身份。会话账本主要负责**持久化和重建**
 
-该面试题选自  [虾皮2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFOe7o39Bna0casHuXLnIMb)
+该面试题选自  虾皮2026暑期实习面试
 
 ##### 8.3.8.3 你的项目是如何重建你的会话的？
 
-> 参考[ 4.4.3.2 Transcript会话账本](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn17nK88mIIc42t6kU1fJFsc)
+> 参考 4.4.3.2 Transcript会话账本
 
 我的系统中存在一个会话账本，在 query loop 里收到新的用户消息、助手消息、工具结果或 compact boundary 后，会调用把这些内容写入其中。
 
 当需要重建会话时，系统会读取之前的 Transcript 会话账本，把用户消息、模型回复、工具结果、压缩边界和相关状态重新整理成可继续对话的上下文。这样用户下次打开同一个会话时，系统不需要从零开始，而是能知道之前聊到哪里、做过什么、哪些工具已经返回过结果、当前任务处在什么阶段。
 
-该面试题选自  [虾皮2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFOe7o39Bna0casHuXLnIMb)
+该面试题选自  虾皮2026暑期实习面试
 
 ##### 8.3.8.4 你的项目长短期记忆是如何存的？
 
@@ -2010,7 +2011,7 @@ https://www.bilibili.com/video/BV1BkVk6DEx3/?spm_id_from=333.1387.homepage.video
 
 **同时还会**存储一份JSONL文件，保留着整个会话的历史，用于对话恢复，重建，节点回退。
 
-该面试题选自  [虾皮2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFOe7o39Bna0casHuXLnIMb)
+该面试题选自  虾皮2026暑期实习面试
 
 ##### 8.3.8.5 你的项目长期记忆存哪些东西？
 
@@ -2023,11 +2024,11 @@ https://www.bilibili.com/video/BV1BkVk6DEx3/?spm_id_from=333.1387.homepage.video
 - **项目动态** ：记录正在进行的工作目标、决策缘由或非技术性约束（如 “因法律合规审计而重构 Auth 模块”），确保大模型在提出建议时具备对齐现实背景的上下文。
 - **外部索引**：记录关联外部系统的定位指针与用途说明（如 Linear 缺陷追踪看板、Slack 协作频道或故障排查的 Grafana 监控面板），实现跨系统的高效协同寻址。
 
-该面试题选自[ 安克2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFgaf8SfynnUywNvQWY4lYd)
+该面试题选自 安克2026暑期实习面试
 
 ##### 8.3.8.6 你的项目压缩是怎么做的/ClaudeCode的压缩机制是怎么做的？
 
-> 在 [虾皮2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFOe7o39Bna0casHuXLnIMb) 和 [安克2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFgaf8SfynnUywNvQWY4lYd) 都有讨论如何做的压缩，是同步还是异步的？这里背景都是同学项目设计了压缩，和面试官讨论。最后讨论都没讨论清楚。我想说的还是，你要么借鉴CC，纯用它的理论复用，要么在他之上做设计，取长补短，但一定想清楚细节。 我也专门重构了CC压缩的笔记，专门说明CC的压缩是同步异步的？
+> 在 虾皮2026暑期实习面试 和 安克2026暑期实习面试 都有讨论如何做的压缩，是同步还是异步的？这里背景都是同学项目设计了压缩，和面试官讨论。最后讨论都没讨论清楚。我想说的还是，你要么借鉴CC，纯用它的理论复用，要么在他之上做设计，取长补短，但一定想清楚细节。 我也专门重构了CC压缩的笔记，专门说明CC的压缩是同步异步的？
 
 在设计上，我的项目参考了 Claude Code 的实践，设计了一套**由弱到强、四层渐进式的压缩流水线**。在每轮交互前，系统会按需依次检测并执行。项目里面**压缩组装与替换行为必须是同步阻塞的**；但**中间高开销的摘要提炼大量依赖后台异步的提前筹备，从而形成“异步准备、同步应用”的混合模式。**
 
@@ -2052,9 +2053,9 @@ https://www.bilibili.com/video/BV1BkVk6DEx3/?spm_id_from=333.1387.homepage.video
   - 重平衡机制：压缩完成后，为防模型历史空白，系统会从 `readFileState` 缓存中按最近访问时间提取前 5 个操作过的文件，同步重新读取最新的物理内容注入上下文（文件上下文自动恢复机制）。
   - 防御机制：提供断路器，限制连续 AutoCompact 失败达到 3 次时触发熔断，拒绝对同一个死循环节点重复产生无意义的 API 账单开销。
 
-> ⚠ 这个是CC的压缩策略，我在笔记：[我的Agent要做这么复杂吗？](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnSorsdKrcHiuqCWpcJdj61d) 写了，如果你自己设计压缩策略，哪些要保留，哪些可以删除。如果问题是你的项目怎么的压缩，可以在此问题答案上适当简化。
+> ⚠ 这个是CC的压缩策略，我在笔记：我的Agent要做这么复杂吗？ 写了，如果你自己设计压缩策略，哪些要保留，哪些可以删除。如果问题是你的项目怎么的压缩，可以在此问题答案上适当简化。
 
-该面试题选自[ 安克2026暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnFgaf8SfynnUywNvQWY4lYd)
+该面试题选自 安克2026暑期实习面试
 
 ---
 
@@ -2062,15 +2063,15 @@ https://www.bilibili.com/video/BV1BkVk6DEx3/?spm_id_from=333.1387.homepage.video
 
 本节分析 Claude Code 的 **Agent 架构设计**：它采**用了什么架构**、**为什么选择这个架构**、**具体是怎么运行的**、**Agent 之间如何通信.** 分析了以后其实发现Claude Code很简单，看这个图，简单地说：用户输入 -组装提示词，然后就是由主Agent一直循环，判断是否调用工具，工具又分两种类型：一种是普通工具，另一种是子Agent/Agent Team.
 
-同时，本节会结合之前笔记的理论部分，[Agent架构](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcntazl8dNTZaJzc4aPb5OBT0)，[Agent通信](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnL6L1FyA9hq4dRU1JbRdiJc)，面试真题来讲解。你会发现如果你笔记前面的很多内容你学了，学到这个架构上，他们是彼此呼应的。所以推荐从理论到实践，先把我们笔记中的Agent八股，基础知识推荐的资料看好了，再看这些成熟架构的解析，会容易一些。我们下面谈到的中Agent架构的专有名词，通信方式，其实就是在上面的理论部分出现的。建议先去学理论部分，学完再看这里，也刚好知道了理论在实践中是如何被用的。
+同时，本节会结合之前笔记的理论部分，Agent架构，Agent通信，面试真题来讲解。你会发现如果你笔记前面的很多内容你学了，学到这个架构上，他们是彼此呼应的。所以推荐从理论到实践，先把我们笔记中的Agent八股，基础知识推荐的资料看好了，再看这些成熟架构的解析，会容易一些。我们下面谈到的中Agent架构的专有名词，通信方式，其实就是在上面的理论部分出现的。建议先去学理论部分，学完再看这里，也刚好知道了理论在实践中是如何被用的。
 
-ClaudeCode 的Agent架构有两种形态：**SubAgent**和**AgentTeam**. SubAgent对应我们[Agent架构](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcntazl8dNTZaJzc4aPb5OBT0) 部分的**中心化**，**AgentTeam** 对应这里的**去中心化**。他们的通信方式也是不同的。结合这里，我们刚好更深入理解，这两种架构的特点，如何实现，以及不同的通信方式。
+ClaudeCode 的Agent架构有两种形态：**SubAgent**和**AgentTeam**. SubAgent对应我们Agent架构 部分的**中心化**，**AgentTeam** 对应这里的**去中心化**。他们的通信方式也是不同的。结合这里，我们刚好更深入理解，这两种架构的特点，如何实现，以及不同的通信方式。
 
 ![图片展示了Sub-Agents与Agent Teams两种架构模式。左侧为Sub-Agents，以一个标签页呈现，包含Main Agent和三个Worker，Main Agent与Worker间有“results”箭头，Worker仅向Main Agent报告结果，强调“Report to boss only”。右侧是Agent Teams，有多个标签页，包含Main Agent、Frontend、Backend和Verifier，各组件间有“Share tasks, discuss, coordinate”箭头，体现“discuss + coordinate”。该图与上下文介绍的Agent架构相关，对比说明了两种架构在协作方式上的差异。](03_ClaudeCode源码解读_images/B-开源框架解读：Cla/VY3qbA8P3oGlOgxEYaTcYm3ln3h.png)
 
-注意，这里的架构，我们叫Agent架构，区别于4.4.2 的整体架构。你应该清楚的一点是，这里处于笔记4.4.2[整体架构](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnUg6OsDEn8D7uANWPpJHDkc)的哪一个环（处于整体架构React范式里，调用工具这一块的具体细节）。我们把这里叫做Agent架构，因为这里是整个系统涉及的**Agent部分的核心。**
+注意，这里的架构，我们叫Agent架构，区别于4.4.2 的整体架构。你应该清楚的一点是，这里处于笔记4.4.2整体架构的哪一个环（处于整体架构React范式里，调用工具这一块的具体细节）。我们把这里叫做Agent架构，因为这里是整个系统涉及的**Agent部分的核心。**
 
-本节是从源代码，Agent面试岗位层面来理解SubAgent和AgentTeam，要从使用层面理解，可以看[这里](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnsl080YfvlOgwhncoBfWdEe)
+本节是从源代码，Agent面试岗位层面来理解SubAgent和AgentTeam，要从使用层面理解，可以看这里
 
 ---
 
@@ -2292,7 +2293,7 @@ teammate 不能"直接说话"——光在自己的回复里写字，别人是看
 
 除了点对点消息之外，AgentTeam 还会维护一份**共享的 TaskList**，作为另一条"被动通信"的通道：成员把自己的任务进展更新到 TaskList，其他成员在自己的下一轮上下文里就能看到整团的最新进度。这样很多"我在干什么、你接下来该做什么"的信息根本不需要点对点消息，靠看共享任务表就够了。
 
-和笔记的理论部分：[Agent之间的通信和状态管理对应](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnL6L1FyA9hq4dRU1JbRdiJc)：
+和笔记的理论部分：Agent之间的通信和状态管理对应：
 
 SubAgent使用的通信模式是：工具调用。 Agentteam使用的通信模式是：消息协作。
 
@@ -2300,9 +2301,9 @@ SubAgent使用的消息传递媒介是：内存通道。 Agentteam使用的消�
 
 #### 8.4.5 架构选型背后的思考
 
-在笔记 [Multi-Agent架构](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcntazl8dNTZaJzc4aPb5OBT0) 章节，我们聊到了中心化和去中心化的优缺点。
+在笔记 Multi-Agent架构 章节，我们聊到了中心化和去中心化的优缺点。
 
-在笔记 Harness中的[ Orchestation](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnBDNWryuCSfyVJx6g96CnVh) 章节，参考视频有谈到去中心化架构尽量不要用，因为他会引入非常复杂的协调税。一般推荐中心化。
+在笔记 Harness中的 Orchestation 章节，参考视频有谈到去中心化架构尽量不要用，因为他会引入非常复杂的协调税。一般推荐中心化。
 
 结合我们解析的Openclaw, Hermes 他们使用的架构也是以中心化架构为主。包括ClaudeCode 虽然使用了AgentTeam，但是他默认不是对所有人开放的，如果要使用它，需要修改配置参数。以及我查阅了专门讲ClaudeCode的[书籍](https://lintsinghua.github.io/)，他甚至没有讲AgentTeam, 只讲了SubAgent。 所以可以看出，去中心化是一种高级的技巧。推荐不要一开始就使用它，它很难驾驭，先从单Agent, 中心化架构，这样的架构入手，有必要才使用去中心化架构。
 
@@ -2552,7 +2553,7 @@ Claude Code 有 5 种用户可设置的模式和 2 种内部模式：
 
 ![图片展示了分类器在异常场景下的处理方式及设计原则。当分类器API不可用时，采用Iron Gate机制，退回用户手动确认，设计原则为Fail Closed，宁可中断也不放过；连续多次拒绝时，自动降级为用户确认模式，防止分类器误判阻塞工作流；对话记录超出上下文时，交互模式退回手动确认，无人值守模式直接终止，确定性错误不重试。此图与上文介绍的分类器降级机制内容紧密相关，是对分类器在不同异常场景下处理方式的总结。](03_ClaudeCode源码解读_images/B-开源框架解读：Cla/CYbEbzuA5oBWNAx14jCcr5ySnBf.png)
 
-这里是一个面试问题考点，请看 [腾讯AI Agent暑期实习，面试问题2：如果用户和AI对话生成问题本身有冲突，系统应该怎么处理](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)
+这里是一个面试问题考点，请看 腾讯AI Agent暑期实习，面试问题2：如果用户和AI对话生成问题本身有冲突，系统应该怎么处理
 
 #### 8.5.6 设计思想
 
@@ -2580,7 +2581,7 @@ Claude Code 有 5 种用户可设置的模式和 2 种内部模式：
 
 ##### 8.5.7.1 如何保证 Agent 输出的 安全性?
 
-[选自202607 宇树科技二面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn71C3f9UwBoXqRPt9QO9ZGe)
+选自202607 宇树科技二面
 
 💡 **思路：**
 
@@ -2906,7 +2907,7 @@ API 调用完成
 
 这一步解决的是“成本归属”问题。只看全局总成本是不够的，至少要能回答：这个会话花了多少钱？哪个模型最贵？输入贵还是输出贵？缓存有没有省钱？搜索有没有带来额外成本？哪类任务最容易爆预算？
 
-1. **用 Token Budget 判断单次查询是否值得继续**
+1. **用 Token 预算 判断单次查询是否值得继续**
 
 会话级累计解决的是“已经花了多少”，但还不够。Agent 最大的问题是：一次任务可能不断续跑、不断调用工具、不断扩上下文，最后在用户没注意的时候消耗大量 token。
 
@@ -2977,7 +2978,7 @@ API 调用完成
 
 3. **限制花费**：每次 API 调用后用 usage + 模型定价表算成本，包含 Prompt Cache 和网页搜索等额外成本，按会话/模型累计。
 
-4. **加预算控制**：单次查询 Token Budget、会话级累计、会话持久化恢复。
+4. **加预算控制**：单次查询 Token 预算、会话级累计、会话持久化恢复。
 
 5. **企业管控**：团队或企业场景下，还可以通过组织策略远程禁用特定能力。
 
@@ -2993,7 +2994,7 @@ API 调用完成
 
 第二条线是花费统计，负责回答“已经消耗了多少”。每次模型调用后，系统会根据 usage 拆出输入 token、输出 token、缓存读取、缓存写入、网页搜索次数和模型信息，再结合模型定价表换算成本，并按会话和模型维度累计。这样不仅能看到总花费，还能知道钱具体花在输入、输出、缓存、搜索还是高价模型上。
 
-最后还要加一层预算保护，比如单次查询的 Token Budget。它不只是限制最大 token，还会判断 Agent 内部续跑是否还有明显收益，避免一次任务不断循环、持续烧 token。
+最后还要加一层预算保护，比如单次查询的 Token 预算。它不只是限制最大 token，还会判断 Agent 内部续跑是否还有明显收益，避免一次任务不断循环、持续烧 token。
 
 **Q2：如何监控 Agent 的成本？**
 
@@ -3011,7 +3012,7 @@ API 调用完成
 
 可以分三层控制。
 
-第一层是**硬性预算控制**。给一次用户任务设置 token budget，持续记录这次任务已经消耗了多少 token、还剩多少预算。如果已经接近预算上限，就停止继续自动续跑，避免一次任务无限消耗。
+第一层是**硬性预算控制**。给一次用户任务设置 Token 预算，持续记录这次任务已经消耗了多少 token、还剩多少预算。如果已经接近预算上限，就停止继续自动续跑，避免一次任务无限消耗。
 
 第二层是**续跑次数控制**。Agent 内部可能会经历多轮“模型思考 → 工具调用 → 读取结果 → 再次思考”的循环，所以要记录已经自动续跑了几次。即使还没用完预算，也不能让它无限循环。
 
@@ -3039,7 +3040,7 @@ API 调用完成
 
 我用夸克网盘给你分享了「ClaudeCode泄露源码」，点击链接或复制整段内容，打开「夸克APP」即可获取。
 
-/\~0f8b3YAgIw\~:/
+/~0f8b3YAgIw~:/
 
 链接：https://pan.quark.cn/s/45afcbfd2720
 
@@ -3075,7 +3076,6 @@ DeepSeek Harness 真正特殊的地方，不在于“它是不是 Agent”，而
 
 我说了你可能感受不出来，你想知道它是啥，可以看看网上的各种使用视频或者自己用就知道了。更直观地弄清楚DSH是什么，可以看看这个视频： 
 
-[嵌入视频](https://player.bilibili.com/player.html?bvid=1ACbi6DEvC&spm_id_from=333.337.search-card.all.click&vd_source=144bec9c3f54e465073138bed788be1b)
 
 ---
 

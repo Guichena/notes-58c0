@@ -1,8 +1,9 @@
 # RAG与知识检索
 
-> **模块**：05_RAG与知识检索/05_RAG与知识检索.md  
-> **构成**：7 个知识点合为一篇，按顺序编号  
-> **规模**：约 2,772 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜帮你讲通 RAG 端到端链路、切分与混合检索；本篇讲义深入**离线解析切块、召回-重排数学原理、Agentic/GraphRAG 与错答逐层断链归因**。  
+> **四条高频连环追问路线**：① 文档解析（表格/跨页/父子块）与语义切分怎么兼顾召回精准和上下文完整；② 向量检索（HNSW/IVF-PQ）、BM25 关键词与 RRF 融合重排的选型权衡；③ RAG 线上答错了怎么按“召回 → 组装 → 生成 → 校验”定位，而非盲目换模型；④ 长上下文变强后 RAG 为何不会过时，以及按规模路由的实战边界。  
+> **面试表达提醒**：一开口就把离线索引链路与在线查询链路拆开讲，面试官立刻知道你做过真实落地。
 
 ## 目录
 
@@ -30,7 +31,7 @@ RAG 基础题表面上在问什么是 RAG，**本质上在考你是否理解大�
 - 是否理解 RAG 的核心链路：数据接入、解析、切分、索引、召回、重排、上下文组装、答案生成、引用与回传。
 - 是否知道 RAG 的收益和边界：能降低幻觉、提升时效与可解释性，但不能自动保证正确，更不能替代权限控制与评测。
 - 是否能说出 RAG 与微调、长上下文、缓存、知识图谱、Agent 的关系，而不是把这些概念混成一团。
-- 是否具备工程 trade-off 意识，能从质量、成本、延迟、维护、权限、安全这几个维度比较方案。
+- 是否具备工程 权衡取舍 意识，能从质量、成本、延迟、维护、权限、安全这几个维度比较方案。
 
 ### 二、一些重要结论
 
@@ -68,7 +69,7 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
 
 第四，**成本与效率**。即使长上下文模型已经很强，直接把整库内容塞进上下文仍然很贵。Google DeepMind 在 2024 年的对比研究里发现，资源充足时长上下文模型常常能优于 RAG，但 RAG 仍有显著的成本优势，因此更合理的工程思路是路由，而不是二选一。换句话说，RAG 并不是旧时代妥协方案，而是在成本、权限、更新频率、可解释性约束下依然有竞争力的系统设计。
 
-面试官爱追问的点通常是：既然长上下文越来越强，RAG 会不会过时？你的回答应该是：**不会过时，但会从默认方案变成按任务选择的方案**。当知识库小于一个上下文窗口且权限简单时，直接 long-context 很可能更省事；当知识源很大、更新频繁、权限复杂、证据追溯重要时，RAG 依旧是主流。Anthropic 在 Contextual Retrieval 文里甚至明确提到，如果你的知识库小于约 20 万 token，直接把整库放进提示里可能比上 RAG 更简单；这反而说明成熟团队已经开始按规模和任务做分层选择。
+面试官爱追问的点通常是：既然长上下文越来越强，RAG 会不会过时？你的回答应该是：**不会过时，但会从默认方案变成按任务选择的方案**。当知识库小于一个上下文窗口且权限简单时，直接 长上下文 很可能更省事；当知识源很大、更新频繁、权限复杂、证据追溯重要时，RAG 依旧是主流。Anthropic 在 Contextual Retrieval 文里甚至明确提到，如果你的知识库小于约 20 万 token，直接把整库放进提示里可能比上 RAG 更简单；这反而说明成熟团队已经开始按规模和任务做分层选择。
 
 #### RAG 的标准链路：从离线索引到在线回答
 
@@ -86,11 +87,11 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
 
 1. 查询理解：识别问题意图、语言、是否需要检索、是否需要改写。
 2. 召回：用 dense、sparse、hybrid、graph 或 agentic retrieval 拿回候选证据。
-3. 重排：用 cross-encoder、late interaction 或更强的 reranker 对候选重新排序。
-4. 上下文组装：去重、按信息密度和 token budget 选择片段，必要时做压缩或摘要。
+3. 重排：用 cross-encoder、细粒度词级交互（如 ColBERT） 或更强的 reranker 对候选重新排序。
+4. 上下文组装：去重、按信息密度和 Token 预算 选择片段，必要时做压缩或摘要。
 5. 生成答案：提示模型基于证据作答、不要越界推断、无证据就说不知道。
 6. 返回结果：答案、引用、置信线索、后续动作建议。
-7. 观测与回放：记录 query、retrieved docs、rerank scores、latency、cost、用户反馈。
+7. 观测与回放：记录 query、召回文档、重排打分、延迟、cost、用户反馈。
 
 为什么要这么拆？因为**离线链路决定知识能否被正确表征，在线链路决定证据能否被正确使用**。很多面试题其实就是在问你哪一段出了问题。例如召回率低怎么办是在线问题，表格总是答错往往是解析和切块问题，跨租户泄漏是权限绑定问题。你一旦会这样拆，后续所有 RAG 细题都容易讲。
 
@@ -110,11 +111,11 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
 
 很多校招生答 RAG 题时只会说看回答准不准。面试官如果听到这里，通常会继续追问：那怎么知道是检索错了，还是生成错了？这时你必须能把指标拆开。
 
-第一类是**检索指标**，比如 Recall@k、MRR、nDCG、Hit Rate。它衡量正确证据是否进入候选集。如果 gold evidence 根本没被召回，再好的生成模型都救不回来。
+第一类是**检索指标**，比如 Recall@k、MRR、nDCG、Hit Rate。它衡量正确证据是否进入候选集。如果 标准证据 根本没被召回，再好的生成模型都救不回来。
 
 第二类是**重排与上下文打包指标**。候选里有对的文档，不代表最终拼进 Prompt 的就是对的文档。你需要关注 rerank 之后 top-N 的质量、去重率、token 利用率、不同来源覆盖率，以及是否把关键证据淹没在一堆边缘片段里。
 
-第三类是**生成指标**，比如答案正确率、faithfulness、citation accuracy、refusal accuracy、hallucination rate。也就是说，不仅看答案像不像，还看它是否忠于给定证据、引用是否对得上、该拒答时能不能拒答。
+第三类是**生成指标**，比如答案正确率、忠实度（是否忠于证据）、citation accuracy、refusal accuracy、hallucination rate。也就是说，不仅看答案像不像，还看它是否忠于给定证据、引用是否对得上、该拒答时能不能拒答。
 
 第四类是**系统指标**，包括 P95 延迟、吞吐、单问成本、索引更新时间、失败重试率、权限过滤命中率。这些指标决定了你能不能把 RAG 放进生产环境，而不是只停留在 demo。
 
@@ -138,7 +139,7 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
 
 第二个误区是把 RAG、记忆、搜索、长上下文、微调混成一锅。面试官非常介意这一点。你必须清楚：企业文档属于外部知识检索，用户偏好属于记忆，系统提示属于程序性约束，长上下文属于容量，微调属于行为塑形。边界讲不清，通常说明你没有真正做过系统设计。
 
-一个很实用的答题口诀是：**先讲为什么需要外部知识，再讲RAG 链路，再讲与其他方案的边界，最后讲质量与成本 trade-off**。只要沿着这条线说，基本不会乱。
+一个很实用的答题口诀是：**先讲为什么需要外部知识，再讲RAG 链路，再讲与其他方案的边界，最后讲质量与成本 权衡取舍**。只要沿着这条线说，基本不会乱。
 
 ### 五、目前RAG的演进趋势
 
@@ -157,7 +158,7 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
    - 参考回答：微调主要改模型行为和输出风格，RAG 主要补外部知识。知识频繁变化选 RAG，输出格式/行业表达不稳可用微调，生产里常常二者结合。
 3. **RAG 和长上下文模型谁更好？**
 
-   - 参考回答：不能绝对比较。长上下文在资源足够时可能有更强整体理解，但 RAG 在大知识库、复杂权限、成本敏感场景更有优势。更成熟的做法是路由：小库直接 long-context，大库走 RAG。
+   - 参考回答：不能绝对比较。长上下文在资源足够时可能有更强整体理解，但 RAG 在大知识库、复杂权限、成本敏感场景更有优势。更成熟的做法是路由：小库直接 长上下文，大库走 RAG。
 4. **一个 RAG 系统为什么会答错？**
 
    - 参考回答：至少四类原因：解析切块错、召回错、重排/上下文组装错、生成越界。面试里要体现你会分层定位，不要笼统说模型幻觉。
@@ -169,13 +170,13 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
    - 参考回答：当知识库很小、权限简单、整库放进上下文更省事时；或者任务本质不是查知识而是改行为时。Anthropic 甚至建议小于约 20 万 token 的知识库可以直接塞进上下文。
 7. **RAG 的核心指标有哪些？**
 
-   - 参考回答：至少分三段：检索指标 Recall@k / MRR / nDCG，生成指标正确率/faithfulness/citation accuracy，系统指标延迟/成本/更新时延/权限错误率。
+   - 参考回答：至少分三段：检索指标 Recall@k / MRR / nDCG，生成指标正确率/忠实度（是否忠于证据）/citation accuracy，系统指标延迟/成本/更新时延/权限错误率。
 8. **你会怎么向面试官解释 parametric memory 和 non-parametric memory？**
 
    - 参考回答：参数记忆是模型训练进参数里的知识，更新成本高、不可追溯；非参数记忆是外部知识索引，可热更新、可审计。RAG 的核心就是把二者结合。
 9. **为什么很多 RAG demo 看起来能跑，线上却不好用？**
 
-   - 参考回答：因为 demo 只验证单轮 happy path，线上会遇到脏文档、表格、权限、长尾词、更新延迟、查询分布漂移、性能约束和评测闭环缺失。
+   - 参考回答：因为 demo 只验证单轮 理想正常路径，线上会遇到脏文档、表格、权限、长尾词、更新延迟、查询分布漂移、性能约束和评测闭环缺失。
 10. **如何一句话概括成熟团队的 RAG 观？**
 
 - 参考回答：RAG 不是一个检索技巧，而是知识访问、证据约束、成本治理和系统可追溯性的组合方案。
@@ -191,13 +192,12 @@ RAG 是 Retrieval-Augmented Generation，也就是检索增强生成。最朴素
 ### 九、参考资料
 
 - Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks —— 经典 RAG 起点，定义参数记忆与非参数记忆结合
-- Retrieval Augmented Generation or Long-Context LLMs? A Comprehensive Study and Hybrid Approach —— RAG 与长上下文的系统对比
-- Contextual Retrieval in AI Systems —— 官方工程文章，讨论何时直接 long-context、何时改进 RAG
+- Retrieval Augmented Generation or 长上下文 LLMs? A Comprehensive Study and Hybrid Approach —— RAG 与长上下文的系统对比
+- Contextual Retrieval in AI Systems —— 官方工程文章，讨论何时直接 长上下文、何时改进 RAG
 - Retrieval-Augmented Generation: A Comprehensive Survey of Architectures, Enhancements, and Robustness Frontiers —— 2025 年较新的 RAG 总体综述
 
-### 补充 · RAG 全局总览/评价指标/向量库（B 套）
+### 补充 · RAG 全局总览/评价指标/向量库
 
-> 来源：购买资料 B（原文第 4766–4859 行）
 
 #### 16.1 RAG全局总览
 
@@ -306,11 +306,11 @@ Rag场景下，比较著名的评估模型方法的框架是：**RAGAS**。RAGAS
 - **是否能区分首阶段召回与二阶段重排各自负责什么，以及为什么很多系统先粗召回、再精排序。**
 - **是否了解 embedding 模型选择不仅看排行榜，还要看领域适配、语言覆盖、维度、延迟、价格和向量库存储成本。**
 - **是否知道元数据、标题、段落结构、表格边界、页码等信息会直接影响检索质量，而不是只有正文文本重要。**
-- **是否能讲清 late chunking、contextual retrieval、ColBERT/late interaction 这类 2024-2026 被频繁提到的新趋势。**
+- **是否能讲清 late chunking、contextual retrieval、ColBERT/细粒度词级交互（如 ColBERT） 这类 2024-2026 被频繁提到的新趋势。**
 
 如果你在项目里确实做过这一块，可以按下面这个顺序回答：
 
-> 💡 **我们的知识库里既有 FAQ，也有制度文档和长流程说明，所以没有采用全库统一切块。先做结构解析，保留标题层级、页码、更新时间、权限标签等 metadata；FAQ 采用较细粒度 chunk，制度文档按章节和段落边界切，表格单独抽取。首阶段不是只用向量，而是 hybrid retrieval，先保证别漏；二阶段加 rerank，解决 top-k 里相关但不够直接的问题。我们把 recall@20、top-5 引用命中率、首屏正确率作为关键指标，发现相比只调 embedding，先把切块和 rerank 做好，体感提升更明显。后面针对上下文依赖强的长文档，还尝试了 contextual retrieval 思路，用自动补充的上下文说明改善 chunk 脱离原文后的信息贫血问题。** 
+> 💡 **我们的知识库里既有 FAQ，也有制度文档和长流程说明，所以没有采用全库统一切块。先做结构解析，保留标题层级、页码、更新时间、权限标签等 metadata；FAQ 采用较细粒度 chunk，制度文档按章节和段落边界切，表格单独抽取。首阶段不是只用向量，而是 混合检索，先保证别漏；二阶段加 rerank，解决 top-k 里相关但不够直接的问题。我们把 recall@20、top-5 引用命中率、首屏正确率作为关键指标，发现相比只调 embedding，先把切块和 rerank 做好，体感提升更明显。后面针对上下文依赖强的长文档，还尝试了 contextual retrieval 思路，用自动补充的上下文说明改善 chunk 脱离原文后的信息贫血问题。** 
 
 ### 二、先把这几个结论记住
 
@@ -381,15 +381,15 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 
 首阶段召回通常追求的是别漏掉好候选，因此它会偏 recall；二阶段 rerank 追求的是把最相关的候选放到前面，因此它偏 precision。向量检索和 BM25 这类首阶段方法本质上都属于高吞吐、近似筛选，很难在 top-10 或 top-20 上做到特别精细的相关性判断，于是 rerank 成了把候选集合精修一遍的关键步骤。
 
-常见的 rerank 方式包括 cross-encoder 和 late interaction 两大类。Cross-encoder 让查询和候选文档在同一模型里联合编码，通常相关性判断更准，但成本较高；ColBERT 这类 late interaction 方案把文档 token 表征保留下来，在匹配时做更细粒度的 token-level 交互，在效果和效率之间提供了一个有代表性的折中。对于企业知识库问答而言，rerank 往往能显著减少看上去相关但其实不是直接答案的 chunk 排到前面的情况。
+常见的 rerank 方式包括 cross-encoder 和 细粒度词级交互（如 ColBERT） 两大类。Cross-encoder 让查询和候选文档在同一模型里联合编码，通常相关性判断更准，但成本较高；ColBERT 这类 细粒度词级交互（如 ColBERT） 方案把文档 token 表征保留下来，在匹配时做更细粒度的 token-level 交互，在效果和效率之间提供了一个有代表性的折中。对于企业知识库问答而言，rerank 往往能显著减少看上去相关但其实不是直接答案的 chunk 排到前面的情况。
 
 面试里可以这样讲：rerank 本身不创造新信息，它做的是把第一阶段粗召回得到的候选按照更像答案证据的标准重新排序。它未必提升召回率，但常常能显著提升 top-k 质量，进而改善最终答案。
 
 #### Late Chunking、Late Interaction 与 Contextual Retrieval：为什么它们常被放在一起讨论
 
-这几个概念经常一起出现，但不是一回事。**Late chunking** 的核心思想是先在更大范围内编码长文上下文，再在后处理中得到 chunk 级表示，目的是减少先切再编码造成的上下文割裂。**Late interaction** 典型代表是 ColBERT，它不是简单把整段文档压成一个向量，而是保留 token 级表征，在匹配时做更细粒度相似性计算。**Contextual Retrieval** 则更偏工程方案，Anthropic 给出的思路是先为 chunk 补充上下文说明，再配合 contextual embeddings 和 contextual BM25 做召回，还建议在此基础上加 rerank；其公开材料中提到，相比传统检索，其 failed retrievals 可显著下降，加入 rerank 后还会进一步降低。
+这几个概念经常一起出现，但不是一回事。**Late chunking** 的核心思想是先在更大范围内编码长文上下文，再在后处理中得到 chunk 级表示，目的是减少先切再编码造成的上下文割裂。**细粒度词级交互（如 ColBERT）** 典型代表是 ColBERT，它不是简单把整段文档压成一个向量，而是保留 token 级表征，在匹配时做更细粒度相似性计算。**Contextual Retrieval** 则更偏工程方案，Anthropic 给出的思路是先为 chunk 补充上下文说明，再配合 contextual embeddings 和 contextual BM25 做召回，还建议在此基础上加 rerank；其公开材料中提到，相比传统检索，其 failed retrievals 可显著下降，加入 rerank 后还会进一步降低。
 
-三者共同回应的是同一个问题：传统固定切块 + 单向量表征会丢失上下文。只是它们的切入点不同。Late chunking 关注编码阶段如何保留长程上下文；late interaction 关注匹配阶段如何保留细粒度信号；Contextual Retrieval 则关注如何显式把 chunk 所在上下文补写进 chunk。本质上，它们都是在对抗chunk 独立化导致的语义贫血。
+三者共同回应的是同一个问题：传统固定切块 + 单向量表征会丢失上下文。只是它们的切入点不同。Late chunking 关注编码阶段如何保留长程上下文；细粒度词级交互（如 ColBERT） 关注匹配阶段如何保留细粒度信号；Contextual Retrieval 则关注如何显式把 chunk 所在上下文补写进 chunk。本质上，它们都是在对抗chunk 独立化导致的语义贫血。
 
 #### 怎么选：一个工程上好用的决策框架
 
@@ -401,17 +401,17 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 
 #### 评测怎么做：不要只看最终答案
 
-这一篇最容易被忽略的一点是评测。你不能只看模型最后答对没，而要把链路拆开。对 chunking 来说，要看 gold evidence 是否被切到同一个或相邻 chunk、是否保留关键字段、chunk 覆盖率如何。对 embedding/召回来说，要看 recall@k、MRR、nDCG 等。对 rerank 来说，要看 top-1 / top-3 是否更靠前，是否把真正证据提到了模型能读到的位置。对最终问答来说，再看 groundedness、citation precision、答案完整性和拒答质量。
+这一篇最容易被忽略的一点是评测。你不能只看模型最后答对没，而要把链路拆开。对 chunking 来说，要看 标准证据 是否被切到同一个或相邻 chunk、是否保留关键字段、chunk 覆盖率如何。对 embedding/召回来说，要看 recall@k、MRR、nDCG 等。对 rerank 来说，要看 top-1 / top-3 是否更靠前，是否把真正证据提到了模型能读到的位置。对最终问答来说，再看 证据落地度、citation precision、答案完整性和拒答质量。
 
 只有把链路拆开，你才知道问题出在哪。否则会出现一种很常见的误判：实际上是解析把表格读坏了，但团队却在不停换 embedding 模型；或者其实是 rerank 没加，但大家一直在调 chunk size。
 
 #### 项目里怎么讲出做过的感觉
 
-讲项目时不要说我们把文档切块后存到向量库。更好的是说：我们先按文档结构解析，保留标题层级、页码、权限标签等 metadata；基础策略采用中等长度 chunk 和适度 overlap，针对表格与代码走单独解析链；首阶段使用 hybrid retrieval 保证召回，二阶段使用 rerank 提升 top-k 质量；所有变更用一套标注好的问答集和引用评测集做对比，最终观察到 recall@20、citation precision、首屏正确率等指标提升。
+讲项目时不要说我们把文档切块后存到向量库。更好的是说：我们先按文档结构解析，保留标题层级、页码、权限标签等 metadata；基础策略采用中等长度 chunk 和适度 overlap，针对表格与代码走单独解析链；首阶段使用 混合检索 保证召回，二阶段使用 rerank 提升 top-k 质量；所有变更用一套标注好的问答集和引用评测集做对比，最终观察到 recall@20、citation precision、首屏正确率等指标提升。
 
 ### 五、值得跟面试官分享的新动态
 
-这一题近两年有几个更新点值得记住。第一，固定切块仍然是很多系统的起点，但越来越多团队会按文档类型做结构化切块，而不是全库一个参数。第二，late chunking 被越来越多地当成减少上下文割裂的思路来讨论，尤其适合长段文本和多句子依赖强的资料。第三，Anthropic 推出的 Contextual Retrieval 让给 chunk 自动补上下文说明成为热门实践，其公开案例提到 failed retrievals 降低 49%，加入 rerank 后可降低 67%，这使得chunk 本身的信息贫血被更系统地讨论。第四，rerank 已经从可选优化逐渐变成很多高质量 RAG 系统的默认组件，尤其是在企业知识问答、客服、合规与代码检索场景里。第五，ColBERT 这类 late interaction 思路虽然不是新概念，但在效果与成本折中的讨论里依然经常被拿来作为代表方案。
+这一题近两年有几个更新点值得记住。第一，固定切块仍然是很多系统的起点，但越来越多团队会按文档类型做结构化切块，而不是全库一个参数。第二，late chunking 被越来越多地当成减少上下文割裂的思路来讨论，尤其适合长段文本和多句子依赖强的资料。第三，Anthropic 推出的 Contextual Retrieval 让给 chunk 自动补上下文说明成为热门实践，其公开案例提到 failed retrievals 降低 49%，加入 rerank 后可降低 67%，这使得chunk 本身的信息贫血被更系统地讨论。第四，rerank 已经从可选优化逐渐变成很多高质量 RAG 系统的默认组件，尤其是在企业知识问答、客服、合规与代码检索场景里。第五，ColBERT 这类 细粒度词级交互（如 ColBERT） 思路虽然不是新概念，但在效果与成本折中的讨论里依然经常被拿来作为代表方案。
 
 ### 六、常考面试题与参考答法
 
@@ -444,7 +444,7 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
    - 参考回答：因为很多业务问题依赖来源、时间、版本、产品线、文档层级、权限等信息。没有这些 metadata，就很难过滤、排序、引用和做权限控制。
 10. **如果预算有限，你优先优化哪一项？**
 
-- 参考回答：通常先优化解析和切块，其次引入 hybrid retrieval，再视情况加 rerank。因为数据入口质量和候选质量往往比单纯换更贵的模型更影响系统上限。
+- 参考回答：通常先优化解析和切块，其次引入 混合检索，再视情况加 rerank。因为数据入口质量和候选质量往往比单纯换更贵的模型更影响系统上限。
 
 1. **如何证明 rerank 值得加？**
 
@@ -460,21 +460,20 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 - 把 embedding 模型选择讲成排行榜比较，而不谈领域适配、向量维度、成本和线上吞吐。
 - 把 rerank 说成提高 recall，这是不准确的。它主要提高候选排序质量。
 - 忽视 metadata、标题层级、页码、表格边界、权限标签这些对企业检索系统极其关键的信息。
-- 把 late chunking、late interaction、contextual retrieval 混为一谈。
+- 把 late chunking、细粒度词级交互（如 ColBERT）、contextual retrieval 混为一谈。
 
 ### 九、参考资料
 
 - Pinecone Rerank Results —— 官方 rerank 指南
-- Pinecone Hybrid Search —— 官方 hybrid retrieval 指南
+- Pinecone Hybrid Search —— 官方 混合检索 指南
 - Weaviate Hybrid Search —— 官方 hybrid search 文档
 - Qdrant Hybrid Queries —— 官方 RRF 与 hybrid 检索文档
-- ColBERT —— late interaction 代表工作
-- Late Chunking for Long-Context Embedding Models —— late chunking 代表论文
+- ColBERT —— 细粒度词级交互（如 ColBERT） 代表工作
+- Late Chunking for 长上下文 Embedding Models —— late chunking 代表论文
 - Anthropic: Introducing Contextual Retrieval —— 官方工程文章
 
-### 补充 · 嵌入向量（B 套）
+### 补充 · 嵌入向量
 
-> 来源：购买资料 B（原文第 5990–6098 行）
 
 #### 16.6 嵌入向量
 
@@ -560,11 +559,11 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 
 ###### 16.6.4.1 Embedding模型在项目中应该怎么选，选错会出现什么现象？
 
-请参考 202604 [腾讯AIAgent开发暑期实习面经](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c) 问题6，答案写在了那里。
+请参考 202604 腾讯AIAgent开发暑期实习面经 问题6，答案写在了那里。
 
 ###### 16.6.4.2 向量数据库与关系型数据库的核心区别
 
-[选自202607 宇树科技一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnIwY5WCWlnIHyeurwkpIK5b)
+选自202607 宇树科技一面
 
 💡 **思路：** 八股问题。对于这些八股，我们如果背到了是最好的，用一个比较标准的，全面的，精心组织的回答去回答。但是如果你没有背到这个八股，也不应该答不上来，学过了RAG，你应该知道向量数据库是啥，包括关系数据库，基本也算是计算机的常识问题了。
 
@@ -588,13 +587,13 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 
 ### 一、这篇在考察什么
 
-这一篇不是单纯考两个技术点，而是在考你**是否理解用户原始问题往往并不是检索系统最适合处理的查询表达**。现实中的问题经常带有简称、歧义、隐含约束、多轮上下文、省略指代，或者同时需要词面匹配和语义匹配。只靠单一路径的 dense retrieval 往往会漏掉关键词极强的文档，只靠 BM25 又容易漏掉语义相近但词面不一致的证据。因此，Hybrid Retrieval 和 Query Rewrite 经常一起出现，因为它们分别在召回通道与查询表达两个层面补洞。
+这一篇不是单纯考两个技术点，而是在考你**是否理解用户原始问题往往并不是检索系统最适合处理的查询表达**。现实中的问题经常带有简称、歧义、隐含约束、多轮上下文、省略指代，或者同时需要词面匹配和语义匹配。只靠单一路径的 稠密向量检索 往往会漏掉关键词极强的文档，只靠 BM25 又容易漏掉语义相近但词面不一致的证据。因此，混合检索 和 Query Rewrite 经常一起出现，因为它们分别在召回通道与查询表达两个层面补洞。
 
 面试官真正想考的是：你是否知道为什么要把 sparse 与 dense 结合；你是否理解 query rewrite、decomposition、expansion、HyDE、step-back 这些方法各自想解决什么；你是否能说明什么时候 rewrite 会帮忙，什么时候会害人；以及你是否具备把检索链路做成多策略召回 + 查询理解 + 二阶段排序的系统意识。
 
 面试官在这一题里，通常不是只想听一个名词解释，而是想顺着这个主题判断你是否具备下面这些能力：
 
-- 是否理解 sparse retrieval 与 dense retrieval 分别擅长什么，以及两者为什么经常组合而不是互相替代。
+- 是否理解 稀疏关键词检索 与 稠密向量检索 分别擅长什么，以及两者为什么经常组合而不是互相替代。
 - 是否知道 hybrid search 的常见融合方式，如加权融合、分数归一化、RRF，以及它们的优缺点。
 - 是否能解释 query rewrite 的必要性，包括消歧、补全上下文、显式约束、拆解多跳问题、生成假设文档等。
 - 是否理解 rewrite 不是越激进越好，因为改写漂移会把正确意图带偏。
@@ -606,11 +605,11 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 
 ### 二、先来些总的结论
 
-- Hybrid Retrieval 的本质是用不同信号源覆盖不同类型的相关性，常见是 sparse 保词面、dense 保语义。
+- 混合检索 的本质是用不同信号源覆盖不同类型的相关性，常见是 sparse 保词面、dense 保语义。
 - Dense 很强，但对精确术语、错误拼写、版本号、产品代号、长尾别名不一定稳定，因此 sparse 往往仍然必要。
 - Query Rewrite 的目的不是让问题更像自然语言，而是让问题更适合被检索系统命中。
 - Rewrite、decompose、expand、HyDE、step-back 是不同策略，不要混成一个概念。
-- 最稳的工程路径通常是：先做 query understanding，再做 hybrid retrieval，再用 rerank 精排，并通过评测约束 rewrite 漂移。
+- 最稳的工程路径通常是：先做 query understanding，再做 混合检索，再用 rerank 精排，并通过评测约束 rewrite 漂移。
 
 ![](03_Hybrid检索与QueryRewrite_images/Hybrid-Retrieval与Query-Rewrite（了解）/XHS1bCm1HoeU1VxkwZDcGQmxnIe.svg)
 
@@ -618,13 +617,13 @@ Embedding 模型的任务，是把文本映射到一个向量空间，使得语�
 
 #### 为什么 Hybrid Retrieval 成了主流工程解法
 
-只要你的知识库不是完全干净、同质、标准化的百科数据，单一路径检索就很难稳定。企业知识库里充满了缩写、产品代号、版本号、工单号、法条编号、SQL 字段名、函数名、团队黑话和中英混排。这类信息往往是**词面强信号**，BM25 或 sparse retrieval 很擅长；但用户也会问怎么开通新员工报销权限这种和文档词面不完全一致的问题，这时 dense retrieval 更容易抓住语义相近关系。
+只要你的知识库不是完全干净、同质、标准化的百科数据，单一路径检索就很难稳定。企业知识库里充满了缩写、产品代号、版本号、工单号、法条编号、SQL 字段名、函数名、团队黑话和中英混排。这类信息往往是**词面强信号**，BM25 或 稀疏关键词检索 很擅长；但用户也会问怎么开通新员工报销权限这种和文档词面不完全一致的问题，这时 稠密向量检索 更容易抓住语义相近关系。
 
-所以 Hybrid Retrieval 的核心不是为了炫技把两种检索拼起来，而是承认不同相关性信号各有盲区。Sparse 检索擅长精确关键词、长尾标识符和词面约束，dense 检索擅长语义近义、改写表达和上下文相似。把两者结合，可以显著减少精确词没命中和语义像但没有关键词这两类漏召。
+所以 混合检索 的核心不是为了炫技把两种检索拼起来，而是承认不同相关性信号各有盲区。Sparse 检索擅长精确关键词、长尾标识符和词面约束，dense 检索擅长语义近义、改写表达和上下文相似。把两者结合，可以显著减少精确词没命中和语义像但没有关键词这两类漏召。
 
 #### Sparse、Dense 各自擅长什么
 
-Sparse retrieval 典型代表是 BM25 或学习式稀疏检索。它依赖倒排索引，对关键词匹配、实体名、版本号、编号、拼写接近的词面线索特别有效，延迟低、可解释性强，也更容易做布尔过滤和权限预筛。Dense retrieval 则把查询和文档映射到向量空间，更适合近义表达、 paraphrase、长文本语义匹配、多语言表达等场景。
+稀疏关键词检索 典型代表是 BM25 或学习式稀疏检索。它依赖倒排索引，对关键词匹配、实体名、版本号、编号、拼写接近的词面线索特别有效，延迟低、可解释性强，也更容易做布尔过滤和权限预筛。稠密向量检索 则把查询和文档映射到向量空间，更适合近义表达、 paraphrase、长文本语义匹配、多语言表达等场景。
 
 但两者都有天然弱点。Sparse 容易错过语义相近但词面差异大的表达，尤其是中文口语化问题对制度性书面文档的检索；dense 则可能在编号、专有名词、产品代号、细粒度术语上不稳，还可能被高频泛化语义吸走，出现看上去相关但不够精准的问题。因此混合召回几乎成了生产系统的常见配置。
 
@@ -686,14 +685,14 @@ Hybrid 与 rewrite 的评测不能只看混合后的最终问答。更好的做�
 
 ### 四、一些值得跟面试官分享的变化
 
-近两年的明显变化有三点。第一，Hybrid Retrieval 已经从可选增强越来越接近生产默认，因为 dense 与 sparse 的互补性在企业场景里非常明显，多个主流向量数据库和检索框架都把 hybrid search 做成了一等能力。第二，RRF 这类排序级融合因为稳健、无需分数严格对齐，在工程上越来越常见。第三，query rewrite 不再只是简单同义词扩展，而是逐渐演化出针对多轮对话、复杂推理、Agent 工具调用的 query understanding 管线，包含 rewrite、decomposition、HyDE、step-back、clarification 等多种策略。学术上也出现了像 RQ-RAG、GuideCQR 等更系统地研究查询重写与检索质量关系的工作。
+近两年的明显变化有三点。第一，混合检索 已经从可选增强越来越接近生产默认，因为 dense 与 sparse 的互补性在企业场景里非常明显，多个主流向量数据库和检索框架都把 hybrid search 做成了一等能力。第二，RRF 这类排序级融合因为稳健、无需分数严格对齐，在工程上越来越常见。第三，query rewrite 不再只是简单同义词扩展，而是逐渐演化出针对多轮对话、复杂推理、Agent 工具调用的 query understanding 管线，包含 rewrite、decomposition、HyDE、step-back、clarification 等多种策略。学术上也出现了像 RQ-RAG、GuideCQR 等更系统地研究查询重写与检索质量关系的工作。
 
 ### 五、常考面试题与参考答法
 
-1. **为什么 dense retrieval 这么强了，生产里还要 sparse？**
+1. **为什么 稠密向量检索 这么强了，生产里还要 sparse？**
 
    - 参考回答：因为 dense 擅长语义相似，但对编号、缩写、型号、产品代号、函数名、版本号等词面强约束不一定稳定。企业知识库恰好充满这类长尾标识符，所以 sparse 仍然非常重要。
-2. **Hybrid Retrieval 的本质是什么？**
+2. **混合检索 的本质是什么？**
 
    - 参考回答：本质是用多路不同的相关性信号覆盖不同错误类型，让 sparse 负责词面、dense 负责语义，再通过融合和 rerank 得到更稳的候选集合。
 3. **RRF 为什么常被用来做融合？**
@@ -721,7 +720,7 @@ Hybrid 与 rewrite 的评测不能只看混合后的最终问答。更好的做�
 
 - 参考回答：先从会话状态里补齐指代和省略，再抽取显式实体、时间和约束，必要时保留原 query 与 rewrite query 双路检索，对复杂问题做 decomposition，最后统一 rerank。
 
-1. **Hybrid Retrieval 和 rerank 的关系是什么？**
+1. **混合检索 和 rerank 的关系是什么？**
 
 - 参考回答：Hybrid 扩大并稳定候选池，rerank 在候选池上做精排序。前者解决别漏，后者解决谁排前。
 
@@ -912,9 +911,8 @@ GraphRAG 更适合下面这些任务：多跳关系推理、跨文档实体网�
 - MultiHop-RAG benchmark related GraphRAG results —— 图增强在多跳任务上的表现
 - LangGraph Custom RAG Agent —— Agentic RAG 工程实践
 
-### 补充 · RAG 进阶（B 套）
+### 补充 · RAG 进阶
 
-> 来源：购买资料 B（原文第 6098–6262 行）
 
 #### 16.7 RAG进阶
 
@@ -960,7 +958,7 @@ GraphRAG 更适合下面这些任务：多跳关系推理、跨文档实体网�
 
 ##### 16.7.3 Self-RAG
 
-Self-RAG, 我认为是一个还挺有价值的技术。学好这个，对面试的帮助也很明显，当面试官问你：[**如何保证RAG系统生成的答案是准确的？** ](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnxRBZTJAxGkP5WXOG3mcXlE)以及 [你的RAG系统中有什么高级技术？可以介绍一下吗（英伟达面试真题）？](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcng4MAbOoeOguHeK140Q7oYf) 我们都可以从Self-RAG的角度出发。这两个问题也是真实的面试问题，我也附上了跳转链接。 
+Self-RAG, 我认为是一个还挺有价值的技术。学好这个，对面试的帮助也很明显，当面试官问你：**如何保证RAG系统生成的答案是准确的？** 以及 你的RAG系统中有什么高级技术？可以介绍一下吗（英伟达面试真题）？ 我们都可以从Self-RAG的角度出发。这两个问题也是真实的面试问题，我也附上了跳转链接。 
 
 同时这也确实是一个有价值的事：我们学了RAG的评估方法，比如RAGAS，这个是已经吐出了回答后的检测，有没有办法能够在运行的时候，就能动态检测生成质量，实时调整呢？那么就得靠我们的Self-RAG技术了。
 
@@ -1046,7 +1044,7 @@ IsSUP + IsUSE：评价候选答案
 
 ###### 16.7.3.4 用RAGAS 替换传统Self-RAG
 
-这一节纯粹是我自己加的。因为我们看到上面的Self-RAG的 自评估方法是要使用专门的模型进行训练的。如果我们要包装，我害怕面试官问你的模型训练的细节，加上我们项目中做了RAGAS的评估，RAGAS的评估和Self-RAG的三个指标是一样的，干脆我们讲的时候就用RAGAS集成到Self-RAG好了，这样问到我们如何实现的细节，我们更加胸有成竹。我在相关面试真题:[如何保证RAG系统生成的回答是准确的](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnxRBZTJAxGkP5WXOG3mcXlE)？，也是用这个思路来组织最终参考答案的。
+这一节纯粹是我自己加的。因为我们看到上面的Self-RAG的 自评估方法是要使用专门的模型进行训练的。如果我们要包装，我害怕面试官问你的模型训练的细节，加上我们项目中做了RAGAS的评估，RAGAS的评估和Self-RAG的三个指标是一样的，干脆我们讲的时候就用RAGAS集成到Self-RAG好了，这样问到我们如何实现的细节，我们更加胸有成竹。我在相关面试真题:如何保证RAG系统生成的回答是准确的？，也是用这个思路来组织最终参考答案的。
 
 我们可以保留 Self-RAG 的"检索—生成—评估—修正"流程，用 RAGAS 作为外部评估器替代模型内部的自省 Token。
 
@@ -1054,7 +1052,7 @@ IsSUP + IsUSE：评价候选答案
 
 1. `Retrieve`：RAGAS 没有直接对应指标，可以使用 LLM 分类器或业务规则判断是否需要检索。
 2. `IsREL`：可以使用 Context Relevance 或 Context Precision 判断检索内容是否相关。
-3. `IsSUP`：可以使用 Faithfulness 判断答案是否得到检索上下文支持。
+3. `IsSUP`：可以使用 忠实度（是否忠于证据） 判断答案是否得到检索上下文支持。
 4. `IsUSE`：可以使用 Answer Relevancy 判断答案是否解决了问题；有参考答案时，还可以增加 Answer Correctness。
 
 替换后的流程为：
@@ -1100,7 +1098,7 @@ https://www.bilibili.com/video/BV1gF8Z6WEGW/?spm_id_from=333.1387.homepage.video
 
 **怎么在项目里描述？**
 
-> 💡 我们把 RAG 错误拆成数据、召回、排序、组装、生成和权限六层来排。先看正确证据有没有被解析和入库，再看 recall@k；如果 top-50 有但 top-5 没有，就优先查 rerank 和上下文打包；如果证据已经进入上下文但答案仍然错，就看 groundedness、引用和拒答策略。线上每次回答都记录检索 trace、过滤条件、候选 chunk、最终注入上下文和引用结果，方便回放。对高风险知识源还会做 prompt injection 清洗和来源可信度分层。这套方法比单纯说‘模型幻觉’更能真正定位问题。
+> 💡 我们把 RAG 错误拆成数据、召回、排序、组装、生成和权限六层来排。先看正确证据有没有被解析和入库，再看 recall@k；如果 top-50 有但 top-5 没有，就优先查 rerank 和上下文打包；如果证据已经进入上下文但答案仍然错，就看 证据落地度、引用和拒答策略。线上每次回答都记录检索 trace、过滤条件、候选 chunk、最终注入上下文和引用结果，方便回放。对高风险知识源还会做 prompt injection 清洗和来源可信度分层。这套方法比单纯说‘模型幻觉’更能真正定位问题。
 
 ### 二、先把这几个结论记住
 
@@ -1172,7 +1170,7 @@ rerank错误]
 
 ### 失败模式五：上下文组装失败
 
-就算候选排序没问题，上下文组装仍然可能失败。最常见的形式有：重复 chunk 太多，浪费上下文；多个来源互相冲突，没做冲突标记；关键 chunk 被塞在上下文中部，触发 lost-in-the-middle；引用信息和正文分离，模型难以判断来源；太多无关上下文把真正答案稀释掉。
+就算候选排序没问题，上下文组装仍然可能失败。最常见的形式有：重复 chunk 太多，浪费上下文；多个来源互相冲突，没做冲突标记；关键 chunk 被塞在上下文中部，触发 中间迷失现象（Lost in the Middle）；引用信息和正文分离，模型难以判断来源；太多无关上下文把真正答案稀释掉。
 
 这一层的修复常常包括：去重、压缩、摘要化、基于来源多样性选 chunk、把最强证据前置、按问题类型动态控制 top-k 和上下文预算。很多团队只优化召回，不优化组装，最终让前面的工作白费。
 
@@ -1198,7 +1196,7 @@ RAG 的核心价值之一是时效性，但前提是知识库真的及时更新�
 
 近年的研究越来越强调：RAG 不只是质量系统，也是攻击面。攻击者可以在知识源里植入带有恶意指令或误导性内容的文档，让系统在检索到这些内容后被劫持；也可能通过检索投毒，把伪造证据排到前面。对抗性证据研究表明，RAG 模型面对有害或误导性支持文档时可能明显退化，尤其在高风险领域更值得注意。
 
-防护上至少要做三件事：来源信任分层、内容清洗与安全过滤、生成阶段显式忽略文档中的操作性指令（除非来源可信且在允许范围内）。同时，对高风险领域要做更严格的 groundedness 检查和人工审批。
+防护上至少要做三件事：来源信任分层、内容清洗与安全过滤、生成阶段显式忽略文档中的操作性指令（除非来源可信且在允许范围内）。同时，对高风险领域要做更严格的 证据落地度 检查和人工审批。
 
 ### 失败模式十：评测盲区与基准偏差
 
@@ -1215,7 +1213,7 @@ CRUD-RAG 等基准开始尝试系统地覆盖 RAG 各组成部分的能力，但
 第三步，**看证据是否被模型读到**：排序、去重、组装是否把证据放在有效位置。  
 第四步，**看模型是否依据证据作答**：是否有引用、是否存在无依据补全。
 
-配套指标至少包括：解析质量抽检、入库覆盖率、recall@k、nDCG、top-k 引用命中率、citation precision、groundedness、拒答率、越权率、线上 trace 重放。只要你能把这套框架讲顺，这道题就很稳。
+配套指标至少包括：解析质量抽检、入库覆盖率、recall@k、nDCG、top-k 引用命中率、citation precision、证据落地度、拒答率、越权率、线上 trace 重放。只要你能把这套框架讲顺，这道题就很稳。
 
 ### 五、2025-2026 值得补进脑子的更新点
 
@@ -1231,8 +1229,8 @@ CRUD-RAG 等基准开始尝试系统地覆盖 RAG 各组成部分的能力，但
    - 参考回答：因为正确证据可能根本没被解析、没入索引、没被召回、没排到前面或没被正确组装，模型只是最后一个暴露问题的环节。
 3. **如何区分召回失败和排序失败？**
 
-   - 参考回答：看 gold evidence 是否出现在更大的候选集合里。如果 top-50 有但 top-5 没有，通常是排序问题；如果 top-50 都没有，通常是召回问题。
-4. **什么是 lost-in-the-middle？**
+   - 参考回答：看 标准证据 是否出现在更大的候选集合里。如果 top-50 有但 top-5 没有，通常是排序问题；如果 top-50 都没有，通常是召回问题。
+4. **什么是 中间迷失现象（Lost in the Middle）？**
 
    - 参考回答：关键信息被放在长上下文中间位置，模型注意力不足，导致虽然信息在上下文里但没被有效利用。
 5. **为什么加入更多 chunk 不一定更好？**
@@ -1283,7 +1281,7 @@ CRUD-RAG 等基准开始尝试系统地覆盖 RAG 各组成部分的能力，但
 
 ### 16.5.1 意图识别
 
-意图识别位于 [RAG全局总览](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn0CTwjagvEuBDixvUIzUsUb)的第3，4（图中橙色的部分）
+意图识别位于 RAG全局总览的第3，4（图中橙色的部分）
 
 **是什么？**
 
@@ -1362,7 +1360,7 @@ CRUD-RAG 等基准开始尝试系统地覆盖 RAG 各组成部分的能力，但
 
 ### *16.5.2 输入文件处理*
 
-在进行文档分割前，我们先要对输入的各种类型的文件进行处理，转换成文本内容，进行切块。这个地方倒是算不上是RAG里面的重要内容，属于传统方法的内容。不过我们的项目是以PDF作为输入，转换成Markdown的文本，进行后续切块的，根据粉丝朋友们反馈，**这里面面试被问得很多**，所以我干脆把这里沉淀成专题笔记：PDF到MarkDown的处理，相关的面试真题可以参考这里：[PDF处理问题](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn7j7J2xBHbvnWOALP0ROOWu)。 
+在进行文档分割前，我们先要对输入的各种类型的文件进行处理，转换成文本内容，进行切块。这个地方倒是算不上是RAG里面的重要内容，属于传统方法的内容。不过我们的项目是以PDF作为输入，转换成Markdown的文本，进行后续切块的，根据粉丝朋友们反馈，**这里面面试被问得很多**，所以我干脆把这里沉淀成专题笔记：PDF到MarkDown的处理，相关的面试真题可以参考这里：PDF处理问题。 
 
 我觉得这个知识点**纯粹是为了应付你使用我们笔记RAG项目，面试官可能会问到的相关的问题。**如果你没有用我们项目，我觉得你可以放一放这个问题，这个问题不算是RAG里面很重要的知识点。
 
@@ -2014,7 +2012,7 @@ RAG 中常见的分块策略主要包括**固定长度分块**、**递归分块*
 
 ##### 16.5.3.4.3 RAG 的 Chunking 策略如何设计？遇到过哪些问题？如何调整？
 
-*选自* [*宇树科技 Agent 开发二面面试真题*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnMChqBKGQApMpwFf1fzoNId)*。*
+*选自* *宇树科技 Agent 开发二面面试真题**。*
 
 💡 **答题思路**
 
@@ -2040,7 +2038,7 @@ RAG 中常见的分块策略主要包括**固定长度分块**、**递归分块*
 
 ##### 16.5.3.4.4 手写算法：按照句子边界进行文本分块，避免截断句子
 
-[*选自 宇树科技 Agent 开发二面面试真题*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnMChqBKGQApMpwFf1fzoNId)*。*
+*选自 宇树科技 Agent 开发二面面试真题**。*
 
 💡 **答题思路**
 
@@ -2082,7 +2080,7 @@ def split_by_sentence(text: str, max_length: int = 500) -> list[str]:
 
 ##### 16.5.3.4.5 技术文档的相关内容跨越多个 Chunk，应该如何优化？什么时候需要扩充上下文？
 
-*选自* [*2025.11 网龙科技一面面试真题。*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnT1bZC3U4YFj40li90591Bh)
+*选自* *2025.11 网龙科技一面面试真题。*
 
 💡 **答题思路**
 
@@ -2102,7 +2100,7 @@ def split_by_sentence(text: str, max_length: int = 500) -> list[str]:
 
 ##### 16.5.3.4.6 你的文档分块会使用滑动窗口吗？滑窗长度一般是多少？
 
-*选自*[ *2025.11 网龙科技一面面试真题。*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnT1bZC3U4YFj40li90591Bh)
+*选自* *2025.11 网龙科技一面面试真题。*
 
 💡 **答题思路**
 
@@ -2120,7 +2118,7 @@ def split_by_sentence(text: str, max_length: int = 500) -> list[str]:
 
 ##### 16.5.3.4.7 你的系统中有没有使用更高级的召回或分块方案？
 
-*选自* [*2025.11 网龙科技一面面试真题。*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnT1bZC3U4YFj40li90591Bh)
+*选自* *2025.11 网龙科技一面面试真题。*
 
 💡 **答题思路**
 
@@ -2140,7 +2138,7 @@ def split_by_sentence(text: str, max_length: int = 500) -> list[str]:
 
 ##### 16.5.3.4.8 Embedding 切 Chunk 应该怎么做？为什么固定长度切分经常不够？
 
-*选自* [*202604 腾讯 AI Agent 开发暑期实习面试真题*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)*。*
+*选自* *202604 腾讯 AI Agent 开发暑期实习面试真题**。*
 
 💡 **答题思路**
 
@@ -2170,7 +2168,7 @@ def split_by_sentence(text: str, max_length: int = 500) -> list[str]:
 
 ##### 16.5.3.4.9 硬切分在实际场景中有哪些弊端？
 
-*选自* [*202604 腾讯 AI Agent 开发暑期实习面试真题*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)*。*
+*选自* *202604 腾讯 AI Agent 开发暑期实习面试真题**。*
 
 💡 **答题思路**
 
@@ -2196,7 +2194,7 @@ def split_by_sentence(text: str, max_length: int = 500) -> list[str]:
 
 ##### 16.5.3.4.10 为什么内部文档需要设置 `chunk_size=1000`？1000 是不是太大了？
 
-*选自* [*RAG 项目面试真题 3.9：某大厂一面*](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn2BPHJ2iXosO3sDOqX8YZNg)
+*选自* *RAG 项目面试真题 3.9：某大厂一面*
 
 💡 **答题思路**
 
@@ -2348,7 +2346,7 @@ LLM 精排可以让大模型结合问题、候选文档和业务要求做综合�
 
 **固定长度切分的问题是，它只保证长度，不保证语义完整**。比如一个定义、一个步骤、一个实体画像可能被切成两半，向量表示就会变成残缺语义；或者一个 chunk 里混了多个主题，embedding 变成“平均语义”，用户问具体问题时反而召回不到。所以更好的做法是“语义优先 + 长度约束 + overlap + 评估验证”，最后用真实 query 的 hit_rate、MRR 来调 chunk size。
 
-选自202604[ 腾讯AI Agent开发暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)
+选自202604 腾讯AI Agent开发暑期实习面试
 
 ---
 
@@ -2362,7 +2360,7 @@ LLM 精排可以让大模型结合问题、候选文档和业务要求做综合�
 
 **第四是增加后处理成本。**切分阶段如果把段落、步骤、表格说明切碎了，后面可能还要靠 overlap、rerank、LLM 重组、上下文补全去补救。这样不仅增加计算成本和延迟，也会让整个 RAG 链路更难调试。
 
-选自202604[ 腾讯AI Agent开发暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)
+选自202604 腾讯AI Agent开发暑期实习面试
 
 #### 16.5.7.3 微调（模型训练）vs RAG，如何选择？
 
@@ -2372,13 +2370,13 @@ LLM 精排可以让大模型结合问题、候选文档和业务要求做综合�
 
 **如果问题主要是确定性的业务规则，比如权限判断、价格计算、流程状态流转、字段校验、风控规则、格式约束，我不会优先训练模型，而是用规则、代码、工作流或者工具调用来增强。**因为这些东西要求稳定、可解释、可审计，不能靠模型“猜”。更适合继续做模型重训练的项目，一般是模型的能力模式本身不符合业务需求。比如模型长期不会按某种专业风格回答，不能稳定遵守某种输出格式，对领域术语理解差，分类/抽取/意图识别这类任务在大量样本上都表现不好，或者有大量高质量标注数据可以让模型学到稳定模式。这时候微调才有价值，因为它改变的是模型的行为分布，而不是临时塞几段知识。
 
-选自202604[ 腾讯AI Agent开发暑期实习面试](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnQlnC1HE33DYfyVskW4y44c)
+选自202604 腾讯AI Agent开发暑期实习面试
 
 #### 16.5.7.4 RAG 检索相关性差的原因与优化思路？
 
 💡 **思路：** 这个题也不难回答，我们的RAG项目中，做了很多操作：**RRF**,双路检索，**Rerank**, 基于Metadata 过滤答案后筛选，这些做法都是在提高检索内容的相关性。同时我们在RAG知识部分，也讲解了RAG的一些高级策略，也是回答优化方向的点。
 
-同时我们之前专门讲了[**Self-RAG**](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcngPB7D0ZMumSI0CHRPGa0Wb)技术（因为面试官问如何保证系统生成回答的准确性），这几个技术都是来回答优化思路的出发点。因此即使我们没有专门准备过这个问题，但是我觉得不应该答不出来。如果从这个题目本身来说，我下面给的参考答案，其实有点多了，不过我还是没有删减，因为我觉得这些内容挺有价值的，从相关性差的原因，到如何解决，顺着整个链路把RAG系统串了起来。回答的时候，挑着说，简化着说就好了，我都列出来，是想给大家复习。
+同时我们之前专门讲了**Self-RAG**技术（因为面试官问如何保证系统生成回答的准确性），这几个技术都是来回答优化思路的出发点。因此即使我们没有专门准备过这个问题，但是我觉得不应该答不出来。如果从这个题目本身来说，我下面给的参考答案，其实有点多了，不过我还是没有删减，因为我觉得这些内容挺有价值的，从相关性差的原因，到如何解决，顺着整个链路把RAG系统串了起来。回答的时候，挑着说，简化着说就好了，我都列出来，是想给大家复习。
 
 📝 **答案：**
 
@@ -2396,11 +2394,11 @@ RAG 检索相关性差，通常不是单一环节的问题，我会沿着“**�
 
 对于复杂场景，还可以引入 **Self-RAG** 的反馈机制。模型先判断当前问题是否需要检索，再检查检索内容是否相关、是否足以支持回答；如果证据不足，就改写 **Query** 或继续检索，而不是拿着低质量上下文强行生成。生成以后还可以检查回答是否忠实于检索证据，从而减少检索质量问题进一步演变成回答幻觉。
 
-最后，这些优化不能只靠主观观察，还要通过评测集验证。检索阶段可以看 **Context Precision**、**Context Recall**、**MRR**、**NDCG** 等指标；生成阶段可以看 **Faithfulness** 和答案正确性。同时记录每个失败案例，判断问题究竟出在 **Chunk**、Embedding、**Query**、召回还是 **Rerank**，再针对性调整。
+最后，这些优化不能只靠主观观察，还要通过评测集验证。检索阶段可以看 **Context Precision**、**Context Recall**、**MRR**、**NDCG** 等指标；生成阶段可以看 **忠实度（是否忠于证据）** 和答案正确性。同时记录每个失败案例，判断问题究竟出在 **Chunk**、Embedding、**Query**、召回还是 **Rerank**，再针对性调整。
 
 总结来说，我的优化思路是：先提升知识和 **Chunk** 质量，再通过 **Query Rewrite** 或问题拆解改善查询，使用 **BM25** 与**向量检索**双路召回、**RRF** 融合，通过 **Metadata** 缩小范围，再利用 **Rerank** 精排；复杂场景下加入 **Self-RAG** 的**检索与反思闭环**，最后用离线评测指标验证优化效果。
 
-[选自202607 宇树科技一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnHN8eGF5yuiE0Cx8b637leh)
+选自202607 宇树科技一面
 
 ---
 
@@ -2417,7 +2415,7 @@ RAG 检索相关性差，通常不是单一环节的问题，我会沿着“**�
 1. **长上下文视角**——《[Is RAG still needed? Choosing the best approach for LLMs](https://www.youtube.com/watch?v=UabBYexBD4k&t=35s)》（YT视频）
 2. **结构化数据视角**——《[Why the best AI coding tools abandoned RAG (and what they use instead) / Is RAG Dead?](https://www.youtube.com/watch?v=60G93MXT4DI&t=124s)》（YT视频）
 3. **系统作者视角**——Boris Cherny(Claude Code 核心作者)在 Latent Space 播客的访谈
-4. **Harness 工程视角**——飞书「大模型笔记」[2.4.1 Retrieval 章节](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnXQaliPJPMyukgxCalvvFKh)(检索工具谱系 + Agentic RAG 实验)
+4. **Harness 工程视角**——飞书「大模型笔记」2.4.1 Retrieval 章节(检索工具谱系 + Agentic RAG 实验)
 
 注意，其实我并不是说大家一定要去看对应的视频，为了严谨性我列出来源。笔记已经总结了上面的资料的各个方面的要点，已经是比较全面的了。看懂了笔记和我的视频，可以不用再去专门看上面的视频了。
 
@@ -2547,7 +2545,7 @@ RAG = **R**etrieval **A**ugmented **G**eneration(检索增强生成)。
 
 他对这个权衡的总结:
 
-> **at the cost of latency and tokens, you now have really awesome search without security downsides.** (代价是牺牲一点延迟和 token,但换来极棒的搜索,且没有任何安全隐患。)
+> **at the cost of 延迟 and tokens, you now have really awesome search without security downsides.** (代价是牺牲一点延迟和 token,但换来极棒的搜索,且没有任何安全隐患。)
 
 **Harness 工程视角把这条思路一般化**:
 

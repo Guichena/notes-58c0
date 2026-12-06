@@ -1,8 +1,9 @@
 # Agent范式与设计
 
-> **模块**：03_Agent范式与设计/03_Agent范式与设计.md  
-> **构成**：7 个知识点合为一篇，按顺序编号  
-> **规模**：约 2,987 行  |  **生成**：2026-11-12
+> **面试深挖导读（与「AI Agent 高频榜」的区分）**  
+> 高频榜帮你在一面用 2 分钟讲清「Agent 与 Workflow 边界、ReAct 循环、意图路由」主干；本篇讲义专攻**二三面深度追问**与架构权衡。  
+> **三条高频连环追问路线**：① 什么任务该用确定性工作流、什么任务才上自主 Agent（延迟、成本与失控边界）；② ReAct、Plan-and-Execute 与 CodeAct 各自错在哪、长任务为什么容易跑偏；③ 状态机终止条件、人工审批介入点与框架选型（自研循环 vs LangGraph）。  
+> **面试表达提醒**：讲架构时先用大白话讲清“谁做决策、谁执行、卡死了怎么兜底”，再自然带出标准术语。
 
 ## 目录
 
@@ -1021,9 +1022,8 @@ CodeAct 不一定是 ReAct 的替代品，也不一定和 planning 冲突。
 16. Cemri et al., *Why Do Multi-Agent LLM Systems Fail?*, 2025。适合补充多 agent 失败模式。
 17. Mialon et al., *GAIA: A Benchmark for General AI Assistants*, 2023。适合在为什么 agent 需要工具、规划、执行时做 benchmark 背景延伸。
 
-### 补充 · ReAct（B 套）
+### 补充 · ReAct
 
-> 来源：购买资料 B（原文第 1307–1475 行）
 
 #### **4 ReAct**
 
@@ -1079,7 +1079,7 @@ while (任务未结束) {
 
 ##### 4.3 面试真题
 
-（选自[202607 宇树科技Agent开发一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnqPJtNR8nrx9mnBJxJ1t0ph)）
+（选自202607 宇树科技Agent开发一面）
 
 ###### **4.3.1 ReAct 的核心思想是什么？他是如何实现的？**
 
@@ -1103,7 +1103,7 @@ ReAct 是 Reasoning，也就是推理，和 Acting，也就是行动的结合。
 
 ###### 4.3.2 ReAct 循环中，如何检测并跳出无效的“思考—行动”循环?
 
-（选自[202607 宇树科技Agent开发二面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#Vsr1dwsMrovxXYxsJLJcQsqdnlchttps://my.feishu.cn/wiki/DAOdwyTfniHViPknEg0c0H2hnxg#Bn6KdKBBko0pTQxYbUic9ZQgn6m)）
+（选自202607 宇树科技Agent开发二面）
 
 💡思路
 
@@ -1161,7 +1161,7 @@ ReAct 不断进行“思考—行动—观察”，但持续执行不代表任�
 
 ###### 4.3.3 用户问题模糊或有歧义时，如何做澄清性对话？
 
-（选自[202607 宇树科技Agent开发二面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcn7y1Tbm2wFkT6p8UXG7pOlc)）
+（选自202607 宇树科技Agent开发二面）
 
 💡 **思路：**
 
@@ -1583,7 +1583,7 @@ Planning 不是让模型写一个好看的步骤列表，而是把开放任务�
 
 ### 一、为什么 Human-in-the-Loop 不是最后点一下确认
 
-很多候选人一听到 Human-in-the-Loop，第一反应就是高风险动作前让用户确认一下。这当然没错，但如果面试里只答到这里，通常不够。因为在真正的 agent 系统里，Human-in-the-Loop（HITL）不是一个孤立按钮，而是一套把**人类判断力、责任边界和系统自治能力**结合起来的设计机制。  
+很多候选人一听到 Human-in-the-Loop，第一反应就是高风险动作前让用户确认一下。这当然没错，但如果面试里只答到这里，通常不够。因为在真正的 agent 系统里，Human-in-the-Loop（人工介入 / HITL）不是一个孤立按钮，而是一套把**人类判断力、责任边界和系统自治能力**结合起来的设计机制。  
 面试官问这部分，通常是在考几个层面：
 
 1. 你是否理解 agent 不应在所有场景都全自动；
@@ -1602,7 +1602,7 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 
 不是每一步都让人看，否则自动化就没意义；  
 也不是完全不让人看，否则风险不可控。  
-所以核心问题不是要不要有 HITL，而是插在哪些节点。
+所以核心问题不是要不要有 人工介入（HITL），而是插在哪些节点。
 
 #### 2. 介入形式
 
@@ -1639,8 +1639,8 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 
 #### 5. 逐步建立信任
 
-很多系统上线初期会采用更强 HITL，等积累足够评测数据和信任后，再逐步放宽自治范围。  
-所以 HITL 也是一种渐进式发布策略。
+很多系统上线初期会采用更强 人工介入（HITL），等积累足够评测数据和信任后，再逐步放宽自治范围。  
+所以 人工介入（HITL） 也是一种渐进式发布策略。
 
 ### 四、Human-in-the-Loop 的几种典型介入点
 
@@ -1669,7 +1669,7 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 - 发布内容；
 - 执行高权限命令。
 
-这是最常见、也最容易理解的一类 HITL。
+这是最常见、也最容易理解的一类 人工介入（HITL）。
 
 #### 3. 中间结果审核（Checkpoint Review）
 
@@ -1684,7 +1684,7 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 #### 5. 异常升级（Exception Escalation）
 
 当系统遇到未知错误、权限不足、工具反复失败、冲突证据时，自动升级给人类。  
-这类 HITL 的意义在于：人类不是一直盯着，而是在系统真正需要时介入。
+这类 人工介入（HITL） 的意义在于：人类不是一直盯着，而是在系统真正需要时介入。
 
 #### 6. 交互式澄清（Clarification Loop）
 
@@ -1721,9 +1721,9 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 
 ### 六、Human-in-the-Loop 不只是 UI 功能，它和 Runtime 深度耦合
 
-面试里很加分的一点是：**HITL 的本质不是一个前端弹窗，而是 runtime 的中断—等待—恢复能力。**
+面试里很加分的一点是：**人工介入（HITL） 的本质不是一个前端弹窗，而是 runtime 的中断—等待—恢复能力。**
 
-一个真正可用的 HITL 系统至少需要支持：
+一个真正可用的 人工介入（HITL） 系统至少需要支持：
 
 #### 1. 中断（Interrupt）
 
@@ -1823,7 +1823,7 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 - 训练或微调评分器；
 - 更新 memory。
 
-所以 HITL 不只是让系统更安全，也能让系统越来越懂组织习惯。
+所以 人工介入（HITL） 不只是让系统更安全，也能让系统越来越懂组织习惯。
 
 ### 十、HITL 中断与恢复链路
 
@@ -1883,13 +1883,13 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 
 ### 十二、面试速记版
 
-- HITL 的本质是把人类判断嵌入 agent 运行闭环。
+- 人工介入（HITL） 的本质是把人类判断嵌入 agent 运行闭环。
 - 介入形式不只有 approve，还有 edit、reject、clarify、takeover。
 - 介入点包括计划、动作、中间检查点、最终结果和异常升级。
-- HITL 依赖 runtime 的中断、持久化和恢复能力。
+- 人工介入（HITL） 依赖 runtime 的中断、持久化和恢复能力。
 - 不是审批越多越好，要平衡安全与效率。
 - 人类反馈是高质量监督数据。
-- 企业级 agent 几乎都离不开 HITL。
+- 企业级 agent 几乎都离不开 人工介入（HITL）。
 
 ### 参考资料与延伸阅读
 
@@ -2173,11 +2173,11 @@ Human-in-the-Loop 可以理解为：**在 agent 的运行过程中，让人类�
 ### 九、状态机与 Human-in-the-Loop 的关系
 
 这是很强的结合点。  
-HITL 本质上会引入一个非常重要的状态：`WAITING_HUMAN`。  
+人工介入（HITL） 本质上会引入一个非常重要的状态：`WAITING_HUMAN`。  
 它说明系统当前不能继续自动推进，而必须等待某个事件。  
 审批通过会触发恢复，驳回会触发取消或重规划，编辑会触发状态更新后继续。  
 所以你可以说：  
-**没有状态机，HITL 很容易沦为前端弹个框；有了状态机，HITL 才能成为 runtime 的一等机制。**
+**没有状态机，人工介入（HITL） 很容易沦为前端弹个框；有了状态机，人工介入（HITL） 才能成为 runtime 的一等机制。**
 
 ### 十、Mermaid 图：状态机与终止路径
 
@@ -2264,7 +2264,7 @@ stateDiagram-v2
 - 终止条件应是多维的，不只是 max_steps。
 - 成功标准不清是死循环的重要根源。
 - Durable execution 让长任务和审批流可恢复。
-- 状态机是 HITL、重试、回滚、审批和幂等的共同基础。
+- 状态机是 人工介入（HITL）、重试、回滚、审批和幂等的共同基础。
 - 这是区分会写 prompt和懂系统工程的关键题。
 
 ### 参考资料与延伸阅读
@@ -2388,7 +2388,7 @@ stateDiagram-v2
 
 #### 10.1.4 各框架特点详细介绍
 
-我通过1.1.1\~1.1.3 是想让大家能够对这些框架建立一个印象。你不要背，也能够轻松知道常见的一些框架，对它有一个印象。某种程度也是为这个小节做铺垫，这个小节很枯燥，但是是面试问题：讲讲你了解的Agent框架。**该背还是得背一下，有了前面的小节，应该背起来容易一点**。但你不用都背，这个小节就是防止面试官问：你知道什么Agent框架，讲一下？所以你是要挑你项目使用的，或者关注的几个背就行了。
+我通过1.1.1~1.1.3 是想让大家能够对这些框架建立一个印象。你不要背，也能够轻松知道常见的一些框架，对它有一个印象。某种程度也是为这个小节做铺垫，这个小节很枯燥，但是是面试问题：讲讲你了解的Agent框架。**该背还是得背一下，有了前面的小节，应该背起来容易一点**。但你不用都背，这个小节就是防止面试官问：你知道什么Agent框架，讲一下？所以你是要挑你项目使用的，或者关注的几个背就行了。
 
 这个小节每一个框架下面我都穿插了面试问题，供大家检验。
 
@@ -2468,21 +2468,21 @@ stateDiagram-v2
 
 **定位**：OpenAI Agents SDK 与 OpenAI 的模型、Responses、Realtime、Tracing 和 Evals 生态紧密结合，也是 Swarm 之后更适合新项目的官方方向。
 
-**核心特性**：Agent、工具调用、Handoff、Agent-as-tool、输入输出 Guardrails、Session、Tracing、Evals、实时语音和 MCP 接入。
+**核心特性**：Agent、工具调用、Handoff、Agent-as-tool、输入输出 安全护栏、Session、Tracing、Evals、实时语音和 MCP 接入。
 
 **优点**：概念少、上手快；Handoff 适合客服路由和专家接管；与 OpenAI 实时语音、Trace 和评测链路结合自然。
 
-**局限**：使用厂商特有能力越多，迁移成本越高；核心抽象不是显式状态图；Guardrails 也不能替代完整业务权限和安全治理。
+**局限**：使用厂商特有能力越多，迁移成本越高；核心抽象不是显式状态图；安全护栏 也不能替代完整业务权限和安全治理。
 
 **适用场景**：已确定使用 OpenAI，需要快速构建工具调用、客服分流或语音 Agent 的项目。
 
-**写入简历后要掌握**：Handoff 与 Agent-as-tool 的区别；Guardrails 能防什么；Session 与 Trace 怎么用；为什么接受 OpenAI 生态绑定；复杂流程如何补持久化和恢复。
+**写入简历后要掌握**：Handoff 与 Agent-as-tool 的区别；安全护栏 能防什么；Session 与 Trace 怎么用；为什么接受 OpenAI 生态绑定；复杂流程如何补持久化和恢复。
 
 > **面试小卡片｜请简单介绍一下你了解的 Agent 框架**
 > 
-> **核心特点。** 我了解的 OpenAI Agents SDK 是 OpenAI 官方提供的轻量 Agent SDK，核心能力包括工具调用、Handoff、Agent-as-tool、Guardrails、Session 和 Tracing。Handoff 可以把当前对话和控制权交给另一个专业 Agent，而 Agent-as-tool 则是由主 Agent 调用其他 Agent 完成子任务后继续统一回答，这两种方式适合不同的协作关系。
+> **核心特点。** 我了解的 OpenAI Agents SDK 是 OpenAI 官方提供的轻量 Agent SDK，核心能力包括工具调用、Handoff、Agent-as-tool、安全护栏、Session 和 Tracing。Handoff 可以把当前对话和控制权交给另一个专业 Agent，而 Agent-as-tool 则是由主 Agent 调用其他 Agent 完成子任务后继续统一回答，这两种方式适合不同的协作关系。
 > 
-> **优缺点。** 它的优势是概念少、上手快，并且与 OpenAI 的 Realtime、Tracing 和 Evals 结合自然，开发者可以比较方便地追踪 Agent 和工具的调用链路。缺点是核心抽象不是显式状态图，Guardrails 也不能代替业务权限；复杂流程、持久化和恢复需要额外设计，深度使用后还会增加 OpenAI 生态绑定。
+> **优缺点。** 它的优势是概念少、上手快，并且与 OpenAI 的 Realtime、Tracing 和 Evals 结合自然，开发者可以比较方便地追踪 Agent 和工具的调用链路。缺点是核心抽象不是显式状态图，安全护栏 也不能代替业务权限；复杂流程、持久化和恢复需要额外设计，深度使用后还会增加 OpenAI 生态绑定。
 > 
 > **适用场景。** 它适合工具调用 Agent、客服分流、专家接管和实时语音应用，特别适合已经确定使用 OpenAI 模型的项目。例如客服 Agent 可以根据问题把会话 Handoff 给退款、技术支持或销售 Agent，并用 Trace 查看整个交接过程。
 
@@ -2761,11 +2761,11 @@ stateDiagram-v2
 
 #### 10.1.6 面试问题
 
-Agent 框架相关的面试问题，最常见的主要有两个：**一是考察你是否了解常见框架，二是追问你的项目为什么选择某个框架。**第一个问题其实已经在 [1.1.4 各框架特点](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnI0QlUSNmmODIV4pEw5OKCf)详细介绍展示过了，现在我们就解析第二个问题：**你的项目为什么选择某个框架？**
+Agent 框架相关的面试问题，最常见的主要有两个：**一是考察你是否了解常见框架，二是追问你的项目为什么选择某个框架。**第一个问题其实已经在 1.1.4 各框架特点详细介绍展示过了，现在我们就解析第二个问题：**你的项目为什么选择某个框架？**
 
 这个问题是一个开放性问题，没有标准答案，也许你是拍脑袋就定了你的项目Agent框架。但是即使如此，你回答这个问题的时候，也要根据我们上面的各个框架的特点，选型策略，结合自己项目来回答。很好的一个方法就是把你的项目和上面的这些文档，丢给AI，让它基于这些问题帮你起草一个答案，你以后就照着用就好：
 
-**参考案例：**[**SmartAppointment 项目**](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnu86JrcvsdmGnmVkeCu7tTe)**（我们笔记的Agent项目）为什么选择 LangGraph？**
+**参考案例：****SmartAppointment 项目****（我们笔记的Agent项目）为什么选择 LangGraph？**
 
 **参考回答**
 
@@ -2925,6 +2925,6 @@ LangChain 和 LlamaIndex 本质上都在解决一个问题：**大模型只提�
 
 总结来说，LangChain 和 LlamaIndex 的价值是通过标准组件帮助团队快速搭建 LLM 应用：前者侧重**应用和 Agent 编排**，后者侧重**数据接入与 RAG**；它们适合快速开发和验证，但不能替代对底层原理、效果评测与生产工程的掌控。
 
-选自[202607宇树科技 Agent开发一面](https://my.feishu.cn/docx/NCsodvrcJoVDfVxjNDEcqfeEnSb#doxcnvw7PCVeVxrKh7g2VEoixKb)
+选自202607宇树科技 Agent开发一面
 
 ---
